@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>We Are Church — Education Ministry 2027 Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- LOADING SCREEN -->
+  <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-900 text-white">
+    <div class="w-12 h-12 border-4 border-teal-400 border-t-transparent rounded-full animate-spin mb-4"></div>
+    <p class="text-sm font-medium text-slate-300">Connecting to We Are Church Dashboard...</p>
+  </div>
+
+  <!-- LOGIN GATE -->
+  <div id="login-screen" class="hidden min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+      <div class="bg-gradient-to-r from-teal-700 to-slate-900 px-8 py-8 text-white text-center">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/15 backdrop-blur mb-4 border border-white/20">
+          <svg class="w-8 h-8 text-teal-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M5 9h14" />
+          </svg>
+        </div>
+        <p class="text-xs font-semibold tracking-widest uppercase text-teal-200 mb-1">We Are Church · Toronto</p>
+        <h1 class="text-2xl font-bold tracking-tight">Education Ministry</h1>
+        <p class="text-sm text-slate-200 mt-1">2027 Administrative &amp; Community Hub</p>
+      </div>
+      <div class="p-8">
+        <div class="mb-6 text-center">
+          <h2 class="text-lg font-semibold text-slate-800">Member Sign In</h2>
+          <p class="text-sm text-slate-500 mt-1">Sign in with your Google account to access the 2027 annual plans, directory, and team communication.</p>
+        </div>
+
+        <div id="iframe-warning" class="hidden mb-5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+          <p class="font-semibold mb-1">Embedded Page Detected (Google Sites)</p>
+          <p class="mb-3">Google Sign-In popups may be blocked inside embedded frames. If signing in below does not open a window, please open the dashboard in a new tab.</p>
+          <button onclick="window.open(window.location.href, '_blank')" class="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">
+            Open in New Tab to Sign In ↗
+          </button>
+        </div>
+
+        <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs"></div>
+
+        <button id="google-signin-btn" class="w-full flex items-center justify-center gap-3 py-3.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 font-semibold shadow-sm transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+            <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+          <span>Young Adults · Junior · Children</span>
+          <span>Secured by Firebase</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="hidden min-h-screen flex bg-slate-50">
+
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div id="mobile-backdrop" class="hidden fixed inset-0 z-30 bg-slate-900/50 lg:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-slate-900 text-slate-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
+      <!-- Brand -->
+      <div class="px-6 py-5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center font-bold text-white shadow-lg shadow-teal-900/40">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M5 9h14" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-teal-400">We Are Church</p>
+            <h1 class="text-sm font-bold text-white leading-tight">Education Ministry '27</h1>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+
+      <!-- Department Filter -->
+      <div class="px-4 pt-5 pb-3">
+        <p class="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Department Scope</p>
+        <div id="dept-nav" class="space-y-1"></div>
+      </div>
+
+      <!-- Navigation -->
+      <div class="px-4 py-3 flex-1 overflow-y-auto scrollbar-thin">
+        <p class="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Workspace</p>
+        <nav id="main-nav" class="space-y-1"></nav>
+      </div>
+
+      <!-- User Profile Footer -->
+      <div class="p-4 border-t border-slate-800 bg-slate-950/50">
+        <div class="flex items-center gap-3 mb-3">
+          <img id="user-avatar" src="" alt="Profile" class="w-10 h-10 rounded-full object-cover border border-slate-700 bg-slate-800" />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <p id="user-name" class="text-sm font-semibold text-white truncate">Member</p>
+              <span id="verified-badge" class="hidden shrink-0 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Verified</span>
+            </div>
+            <p id="user-email" class="text-xs text-slate-400 truncate"></p>
+          </div>
+        </div>
+        <button id="signout-btn" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition flex items-center justify-center gap-2">
+          Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="open-sidebar-btn" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h2 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900 truncate">Executive Overview</h2>
+              <span id="active-dept-pill" class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">All Departments</span>
+            </div>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate">We Are Church · 34 Kern Rd. Unit 1, North York, ON</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="sync-indicator" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Live Sync
+          </span>
+          <button id="quick-add-event-btn" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            + Add Event
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Dynamic View -->
+      <main id="main-content" class="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto space-y-6"></main>
+    </div>
+  </div>
+
+  <!-- MODAL CONTAINER -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"></div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-xl border border-slate-700"></div>
+
+  <!-- FIREBASE & APPLICATION LOGIC -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Your exact Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyAHx-GFgOT4voW7kQOC7wmXCFMhmRikfe4",
+      authDomain: "we-are-church-96eff.firebaseapp.com",
+      projectId: "we-are-church-96eff",
+      storageBucket: "we-are-church-96eff.firebasestorage.app",
+      messagingSenderId: "360808121151",
+      appId: "1:360808121151:web:4d47d2ccd025907692c98a",
+      measurementId: "G-RGXN74NH8Y"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    // --- CONSTANTS & SEED DATA (From 2027 YA Plan PDF + Junior/Children Templates) ---
+    const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const DEPTS = [
+      { id: "all", name: "All Education", short: "All", color: "teal", badge: "bg-teal-50 text-teal-700 border-teal-200" },
+      { id: "ya", name: "1. Young Adults (YA)", short: "Young Adults", color: "indigo", badge: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+      { id: "junior", name: "2. Junior (유년부)", short: "Junior", color: "amber", badge: "bg-amber-50 text-amber-700 border-amber-200" },
+      { id: "children", name: "3. Children (아동부)", short: "Children", color: "rose", badge: "bg-rose-50 text-rose-700 border-rose-200" }
+    ];
+
+    const SEED_EVENTS = [
+      // Young Adults (2027 Plan PDF)
+      { dept: "ya", month: 1, title: "Launch of YA Worship Service", category: "Worship", details: "Weekly Sunday 1:30 PM service launch — Gospel-centered YA community.", done: false },
+      { dept: "ya", month: 1, title: "Biweekly Fun Activity (x2)", category: "Fellowship", details: "Bowling, board games, or fellowship outing decided with YA officers.", done: false },
+      { dept: "ya", month: 2, title: "Winter Retreat (AirBnB 2N3D)", category: "Retreat", details: "Weekend AirBnB retreat (Fri–Sun): praise, morning devotions, and Word.", done: false },
+      { dept: "ya", month: 2, title: "Valentine Chocolates & Fun Activity", category: "Fellowship", details: "Valentine's fellowship & 1 biweekly activity.", done: false },
+      { dept: "ya", month: 3, title: "Youth KOSTA (March Break)", category: "Retreat", details: "Youth Group participation during March Break.", done: false },
+      { dept: "ya", month: 3, title: "Biweekly Fun Activity (x2)", category: "Fellowship", details: "Two biweekly fellowship activities.", done: false },
+      { dept: "ya", month: 4, title: "Easter Egg Preparation & Sharing", category: "Outreach", details: "Preparing Easter eggs to share with the entire church congregation.", done: false },
+      { dept: "ya", month: 4, title: "Fun Activity (x1)", category: "Fellowship", details: "Monthly fellowship outing.", done: false },
+      { dept: "ya", month: 5, title: "Parents' Day Sunday Lunch Service", category: "Outreach", details: "Handmade Sunday lunch prepared and served by YA for the congregation.", done: false },
+      { dept: "ya", month: 5, title: "Fun Activity (x1)", category: "Fellowship", details: "Spring fellowship outing.", done: false },
+      { dept: "ya", month: 6, title: "Biweekly Fun Activity (x2)", category: "Fellowship", details: "Summer kickoff activities (hiking, lake beach, or golf).", done: false },
+      { dept: "ya", month: 7, title: "Summer Retreat (Camping)", category: "Retreat", details: "Camping or cottage retreat (flexible to Aug/Sep); speaker & program with pastors.", done: false },
+      { dept: "ya", month: 7, title: "Fun Activity (x1)", category: "Fellowship", details: "July fellowship event.", done: false },
+      { dept: "ya", month: 8, title: "YA BBQ Picnic & Fun Activity", category: "Fellowship", details: "Outdoor summer BBQ picnic and community outreach invite.", done: false },
+      { dept: "ya", month: 9, title: "Biweekly Fun Activity (x2)", category: "Fellowship", details: "Fall semester kickoff fellowship & small group leader launch.", done: false },
+      { dept: "ya", month: 10, title: "Biweekly Fun Activity (x2)", category: "Fellowship", details: "Autumn fellowship & Bible study term.", done: false },
+      { dept: "ya", month: 11, title: "Biweekly Fun Activity (x2)", category: "Fellowship", details: "Thanksgiving fellowship & 2028 planning meeting.", done: false },
+      { dept: "ya", month: 12, title: "Christmas Party & Winter Retreat Prep", category: "Retreat", details: "Year-end Christmas celebration & winter retreat.", done: false },
+      // Junior (유년부)
+      { dept: "junior", month: 1, title: "New Year Teacher & Parent Orientation", category: "Admin", details: "2027 curriculum overview and teacher dedication.", done: false },
+      { dept: "junior", month: 4, title: "Easter Bible Quiz & Egg Hunt", category: "Worship", details: "Interactive resurrection story and egg hunt with YA support.", done: false },
+      { dept: "junior", month: 5, title: "Children's & Parents' Day Special Praise", category: "Worship", details: "Special song presentation during main Sunday service.", done: false },
+      { dept: "junior", month: 7, title: "2027 Summer VBS (Vacation Bible School)", category: "Retreat", details: "Joint VBS program with Children's Ministry and YA volunteers.", done: false },
+      { dept: "junior", month: 10, title: "Fall Talent Market (달란트 잔치)", category: "Fellowship", details: "Encouraging Bible memorization and attendance.", done: false },
+      { dept: "junior", month: 12, title: "Christmas Eve Presentation", category: "Worship", details: "Junior department Christmas worship performance.", done: false },
+      // Children (아동부)
+      { dept: "children", month: 2, title: "Winter Bible Craft & Play Day", category: "Fellowship", details: "Indoor faith-based storytelling and craft activities.", done: false },
+      { dept: "children", month: 4, title: "Easter Celebration & Story Time", category: "Worship", details: "Resurrection crafts and Easter egg sharing.", done: false },
+      { dept: "children", month: 6, title: "Church Family Park Picnic", category: "Fellowship", details: "Outdoor games and fellowship for parents and kids.", done: false },
+      { dept: "children", month: 7, title: "2027 Summer VBS", category: "Retreat", details: "Fun Bible lessons, worship dances, and crafts.", done: false },
+      { dept: "children", month: 11, title: "Thanksgiving Gratitude Tree Project", category: "Worship", details: "Kids share gratitude cards with the congregation.", done: false },
+      { dept: "children", month: 12, title: "Christmas Nativity & Gift Exchange", category: "Worship", details: "Children's nativity skit and celebration.", done: false }
+    ];
+
+    const SEED_MEMBERS = [
+      // YA Leaders / Coordinators
+      { name: "David Lee (이승언)", dept: "ya", group: "Coordinator", role: "YA Leader · Worship & Welcome Team", email: "dav.lee9400@gmail.com", phone: "416-878-0580", address: "210 Simcoe Street" },
+      { name: "Inae Heo (허인애)", dept: "ya", group: "Coordinator", role: "YA Leader · Worship & Welcome Team", email: "inaeheo@hotmail.com", phone: "647-974-4793", address: "16 Turret Hillway" },
+      { name: "Chung Lee (이충혁)", dept: "ya", group: "Coordinator", role: "YA Leader · Worship & Welcome Team", email: "chlee91@gmail.com", phone: "437-974-4793", address: "16 Turret Hillway" },
+      // Young Adults
+      { name: "Joseph Lee", dept: "ya", group: "Young Adults", role: "Member", email: "frozenjo123@gmail.com", phone: "437-994-9298", address: "206 Burbank Dr." },
+      { name: "Chris Kwag", dept: "ya", group: "Young Adults", role: "Worship Team", email: "christopher6802@gmail.com", phone: "647-205-1709", address: "15 Vanity Cres." },
+      { name: "Noah Jun", dept: "ya", group: "Young Adults", role: "Captain (Candidate) · Worship Team", email: "noahjun5@gmail.com", phone: "416-732-0014", address: "403 Church St." },
+      { name: "Hannah Jun", dept: "ya", group: "Young Adults", role: "Social Media (Candidate) · Welcome Team", email: "hannahjun8@gmail.com", phone: "289-671-6112", address: "403 Church St." },
+      { name: "Daeun Choi", dept: "ya", group: "Young Adults", role: "Co-Captain (Candidate) · Worship Team", email: "daeun.choi206@gmail.com", phone: "437-332-4509", address: "601 Euclid Ave." },
+      { name: "Daniel Jun", dept: "ya", group: "Young Adults", role: "Member", email: "", phone: "", address: "" },
+      // Youth Group
+      { name: "Gunwoo Park (G9)", dept: "ya", group: "Youth Group", role: "Student", email: "ggunwoo12@gmail.com", phone: "647-617-6849", address: "555 Wilson Ave." },
+      { name: "Minseok Park (G12)", dept: "ya", group: "Youth Group", role: "Student · Welcome Team", email: "bydt1004@gmail.com", phone: "647-617-6479", address: "555 Wilson Ave." },
+      { name: "Leah Choi (G12)", dept: "ya", group: "Youth Group", role: "Student · Welcome Team", email: "s1eunchoi09@gmail.com", phone: "437-660-4713", address: "319 South Park Rd." },
+      { name: "Yul Choi (G11)", dept: "ya", group: "Youth Group", role: "Student", email: "", phone: "", address: "" },
+      { name: "Ian Choi (G8)", dept: "ya", group: "Youth Group", role: "Student", email: "", phone: "", address: "" },
+      // Education Director & Department Placeholders
+      { name: "Sung Su Cho (조성수)", dept: "junior", group: "Leadership", role: "2027 Education Ministry Director", email: "", phone: "647-895-8358", address: "" },
+      { name: "Junior Dept. Lead Teacher", dept: "junior", group: "Teachers", role: "Update teacher contact info", email: "", phone: "", address: "" },
+      { name: "Children Dept. Lead Teacher", dept: "children", group: "Teachers", role: "Update teacher contact info", email: "", phone: "", address: "" }
+    ];
+
+    const SEED_POSTS = [
+      {
+        dept: "all",
+        category: "Announcement",
+        pinned: true,
+        title: "Welcome to the 2027 Education Ministry Dashboard!",
+        body: "All Young Adults, Junior, and Children department leaders and members can share annual plans, coordinate events, and pray for one another here in real time.",
+        author: "Education Ministry Team",
+        amens: 3,
+        comments: [{ author: "YA Coordinators", text: "Excited for 2027! Let's build a strong gospel-centered community together." }],
+        createdAt: Date.now()
+      },
+      {
+        dept: "ya",
+        category: "Agenda",
+        pinned: false,
+        title: "Pastor & Director Discussion Items (2027 YA Plan)",
+        body: "1) Confirm Sunday 1:30 PM YA Worship service preaching & pastoral care plan.\n2) Discuss Winter AirBnB Retreat (Feb/Mar) budget & guest speaker.\n3) Confirm Small Group curriculum (Living Life / recommended study).",
+        author: "David, Inae, Chung",
+        amens: 2,
+        comments: [],
+        createdAt: Date.now() - 3600000
+      }
+    ];
+
+    // --- APP STATE ---
+    const state = {
+      user: null,
+      activeTab: "overview",
+      activeDept: "all",
+      planView: "quarter", // 'quarter' | 'month'
+      privacyMode: true,
+      memberSearch: "",
+      chatChannel: "all",
+      events: [],
+      members: [],
+      posts: [],
+      messages: [],
+      seeded: { events: false, members: false, posts: false }
+    };
+
+    // --- HELPERS ---
+    function esc(str = "") {
+      return String(str).replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
+    }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add("hidden"), 2600);
+    }
+    window.copyText = (val, label) => {
+      if (!val) return;
+      navigator.clipboard.writeText(val);
+      showToast(`Copied ${label}: ${val}`);
+    };
+    function maskValue(val, type) {
+      if (!val) return "—";
+      if (!state.privacyMode) return esc(val);
+      if (type === "email") {
+        const [u, d] = val.split("@");
+        return d ? `${esc(u.slice(0,2))}•••@${esc(d)}` : "•••";
+      }
+      if (type === "phone") return val.slice(0, 4) + "•••-••" + val.slice(-2);
+      return "••••••••";
+    }
+    function deptInfo(id) { return DEPTS.find(d => d.id === id) || DEPTS[0]; }
+    function filteredEvents() {
+      return state.activeDept === "all" ? state.events : state.events.filter(e => e.dept === state.activeDept);
+    }
+    function filteredMembers() {
+      const q = state.memberSearch.trim().toLowerCase();
+      return state.members.filter(m => {
+        const matchDept = state.activeDept === "all" || m.dept === state.activeDept;
+        const matchQ = !q || [m.name, m.role, m.group, m.email].some(v => (v || "").toLowerCase().includes(q));
+        return matchDept && matchQ;
+      });
+    }
+    function filteredPosts() {
+      return state.activeDept === "all" ? state.posts : state.posts.filter(p => p.dept === state.activeDept || p.dept === "all");
+    }
+
+    // --- AUTH HANDLING ---
+    if (window.self !== window.top) {
+      document.getElementById("iframe-warning").classList.remove("hidden");
+    }
+
+    document.getElementById("google-signin-btn").addEventListener("click", async () => {
+      const errBox = document.getElementById("login-error");
+      errBox.classList.add("hidden");
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        errBox.textContent = err.code === "auth/popup-blocked"
+          ? "Popup was blocked by your browser. Please allow popups or open this page in a new tab."
+          : `Sign-in error: ${err.message}`;
+        errBox.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("signout-btn").addEventListener("click", () => signOut(auth));
+
+    let unsubscribers = [];
+    function startRealtimeListeners() {
+      unsubscribers.forEach(u => u());
+      unsubscribers = [];
+
+      // Events
+      unsubscribers.push(onSnapshot(collection(db, "edu_events"), async (snap) => {
+        if (snap.empty && !state.seeded.events) {
+          state.seeded.events = true;
+          const batch = writeBatch(db);
+          SEED_EVENTS.forEach(ev => batch.set(doc(collection(db, "edu_events")), ev));
+          await batch.commit();
+          return;
+        }
+        state.events = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.month || 1) - (b.month || 1));
+        renderMain();
+      }));
+
+      // Members
+      unsubscribers.push(onSnapshot(collection(db, "edu_members"), async (snap) => {
+        if (snap.empty && !state.seeded.members) {
+          state.seeded.members = true;
+          const batch = writeBatch(db);
+          SEED_MEMBERS.forEach(m => batch.set(doc(collection(db, "edu_members")), m));
+          await batch.commit();
+          return;
+        }
+        state.members = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        updateVerifiedBadge();
+        renderMain();
+      }));
+
+      // Community Posts
+      unsubscribers.push(onSnapshot(query(collection(db, "edu_posts"), orderBy("createdAt", "desc")), async (snap) => {
+        if (snap.empty && !state.seeded.posts) {
+          state.seeded.posts = true;
+          const batch = writeBatch(db);
+          SEED_POSTS.forEach(p => batch.set(doc(collection(db, "edu_posts")), p));
+          await batch.commit();
+          return;
+        }
+        state.posts = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+        renderMain();
+      }));
+
+      // Live Chat
+      unsubscribers.push(onSnapshot(query(collection(db, "edu_chat"), orderBy("createdAt", "asc")), (snap) => {
+        state.messages = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (state.activeTab === "community") renderMain();
+      }));
+    }
+
+    function updateVerifiedBadge() {
+      if (!state.user) return;
+      const email = (state.user.email || "").toLowerCase();
+      const inDirectory = state.members.some(m => (m.email || "").toLowerCase() === email);
+      const isChurchDomain = email.endsWith("@kbglobaltrading.com");
+      const badge = document.getElementById("verified-badge");
+      if (inDirectory || isChurchDomain) badge.classList.remove("hidden");
+      else badge.classList.add("hidden");
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      document.getElementById("loading-screen").classList.add("hidden");
+      state.user = user;
+      if (user) {
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("app-shell").classList.remove("hidden");
+        document.getElementById("user-name").textContent = user.displayName || "Church Member";
+        document.getElementById("user-email").textContent = user.email || "";
+        document.getElementById("user-avatar").src = user.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || "M")}&background=0f766e&color=fff`;
+        renderSidebar();
+        startRealtimeListeners();
+      } else {
+        unsubscribers.forEach(u => u());
+        unsubscribers = [];
+        document.getElementById("app-shell").classList.add("hidden");
+        document.getElementById("login-screen").classList.remove("hidden");
+      }
+    });
+
+    // --- SIDEBAR & NAVIGATION ---
+    const NAV_ITEMS = [
+      { id: "overview", label: "Executive Overview", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
+      { id: "plan", label: "2027 Annual Plan", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" },
+      { id: "ministries", label: "Worship & Ministries", icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
+      { id: "directory", label: "Member Directory", icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" },
+      { id: "community", label: "Community & Chat", icon: "M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" }
+    ];
+
+    function renderSidebar() {
+      document.getElementById("dept-nav").innerHTML = DEPTS.map(d => {
+        const active = state.activeDept === d.id;
+        return `<button onclick="window.setDept('${d.id}')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition ${active ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
+          <span>${d.name}</span>
+          ${active ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+        </button>`;
+      }).join("");
+
+      document.getElementById("main-nav").innerHTML = NAV_ITEMS.map(item => {
+        const active = state.activeTab === item.id;
+        return `<button onclick="window.setTab('${item.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${active ? 'bg-slate-800 text-white border border-slate-700' : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'}">
+          <svg class="w-5 h-5 ${active ? 'text-teal-400' : 'text-slate-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${item.icon}"/></svg>
+          <span>${item.label}</span>
+        </button>`;
+      }).join("");
+
+      const currentNav = NAV_ITEMS.find(n => n.id === state.activeTab);
+      document.getElementById("page-title").textContent = currentNav.label;
+      const dInfo = deptInfo(state.activeDept);
+      const pill = document.getElementById("active-dept-pill");
+      pill.textContent = dInfo.name;
+      pill.className = `hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${dInfo.badge}`;
+    }
+
+    function closeMobileMenu() {
+      document.getElementById("sidebar").classList.add("-translate-x-full");
+      document.getElementById("mobile-backdrop").classList.add("hidden");
+    }
+    document.getElementById("open-sidebar-btn").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.remove("-translate-x-full");
+      document.getElementById("mobile-backdrop").classList.remove("hidden");
+    });
+    document.getElementById("close-sidebar-btn").addEventListener("click", closeMobileMenu);
+    document.getElementById("mobile-backdrop").addEventListener("click", closeMobileMenu);
+
+    window.setDept = (id) => { state.activeDept = id; renderSidebar(); renderMain(); closeMobileMenu(); };
+    window.setTab = (id) => { state.activeTab = id; renderSidebar(); renderMain(); closeMobileMenu(); };
+
+    // --- RENDER VIEWS ---
+    function renderMain() {
+      const container = document.getElementById("main-content");
+      if (state.activeTab === "overview") container.innerHTML = renderOverview();
+      else if (state.activeTab === "plan") container.innerHTML = renderAnnualPlan();
+      else if (state.activeTab === "ministries") container.innerHTML = renderMinistries();
+      else if (state.activeTab === "directory") container.innerHTML = renderDirectory();
+      else if (state.activeTab === "community") {
+        container.innerHTML = renderCommunity();
+        const chatBox = document.getElementById("chat-scroll-box");
+        if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    function renderOverview() {
+      const evs = filteredEvents();
+      const doneCount = evs.filter(e => e.done).length;
+      const pct = evs.length ? Math.round((doneCount / evs.length) * 100) : 0;
+      const retreats = evs.filter(e => e.category === "Retreat").length;
+      const mems = filteredMembers();
+
+      const monthCounts = MONTHS.map((m, idx) => ({
+        label: m,
+        count: evs.filter(e => e.month === idx + 1).length
+      }));
+      const maxCount = Math.max(1, ...monthCounts.map(x => x.count));
+
+      return `
+        <!-- KPI Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">2027 Planned Events</p>
+            <div class="mt-2 flex items-baseline justify-between">
+              <span class="text-3xl font-extrabold text-slate-900">${evs.length}</span>
+              <span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">${pct}% Done</span>
+            </div>
+            <div class="mt-3 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+              <div class="bg-teal-600 h-1.5 rounded-full transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Retreats &amp; VBS</p>
+            <div class="mt-2 flex items-baseline justify-between">
+              <span class="text-3xl font-extrabold text-slate-900">${retreats}</span>
+              <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">Key Milestones</span>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">Winter/Summer Retreats, KOSTA, VBS</p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Directory Members</p>
+            <div class="mt-2 flex items-baseline justify-between">
+              <span class="text-3xl font-extrabold text-slate-900">${mems.length}</span>
+              <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Active</span>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">Leaders, Young Adults, Youth &amp; Teachers</p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Community Activity</p>
+            <div class="mt-2 flex items-baseline justify-between">
+              <span class="text-3xl font-extrabold text-slate-900">${state.posts.length + state.messages.length}</span>
+              <span class="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">Live</span>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">${state.posts.length} Board Posts · ${state.messages.length} Chat Messages</p>
+          </div>
+        </div>
+
+        <!-- 3 Department Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          ${["ya","junior","children"].map(id => {
+            const d = deptInfo(id);
+            const dEvs = state.events.filter(e => e.dept === id);
+            const dDone = dEvs.filter(e => e.done).length;
+            const dMems = state.members.filter(m => m.dept === id).length;
+            const desc = id === "ya"
+              ? "Sunday 1:30 PM Worship · Biweekly Activities · Small Groups · Winter & Summer Retreats"
+              : id === "junior"
+              ? "Elementary Faith Foundation · VBS · Talent Market · Holiday Presentations"
+              : "Preschool & Early Kids · Bible Stories · Crafts · VBS & Family Picnics";
+            return `
+              <div onclick="window.setDept('${id}')" class="cursor-pointer bg-white rounded-2xl p-5 border border-slate-200 hover:border-teal-400 hover:shadow-md transition group">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="px-2.5 py-1 rounded-lg text-xs font-bold border ${d.badge}">${d.name}</span>
+                  <span class="text-xs text-slate-400 group-hover:text-teal-600 font-semibold">Filter →</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed mb-4">${desc}</p>
+                <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs font-medium text-slate-500">
+                  <span>${dEvs.length} Events (${dDone} done)</span>
+                  <span>${dMems} Members</span>
+                </div>
+              </div>`;
+          }).join("")}
+        </div>
+
+        <!-- Chart + Upcoming Highlights -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">2027 Monthly Event Cadence</h3>
+                <p class="text-xs text-slate-500">Distribution of scheduled programs across Jan – Dec 2027</p>
+              </div>
+              <button onclick="window.setTab('plan')" class="text-xs font-semibold text-teal-700 hover:underline">Open Full Plan →</button>
+            </div>
+            <div class="grid grid-cols-12 gap-2 items-end h-44 pt-4">
+              ${monthCounts.map(m => {
+                const h = Math.max(10, Math.round((m.count / maxCount) * 100));
+                return `
+                  <div class="flex flex-col items-center gap-2 h-full justify-end">
+                    <span class="text-[11px] font-bold text-slate-600">${m.count}</span>
+                    <div class="w-full max-w-[28px] bg-teal-600/85 hover:bg-teal-700 rounded-t-lg transition-all" style="height:${h}%"></div>
+                    <span class="text-[11px] font-medium text-slate-400">${m.label}</span>
+                  </div>`;
+              }).join("")}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900">Key Upcoming Events</h3>
+              <span class="text-xs text-slate-400">2027</span>
+            </div>
+            <div class="space-y-3 flex-1">
+              ${evs.filter(e => !e.done).slice(0, 5).map(e => {
+                const d = deptInfo(e.dept);
+                return `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-start gap-3">
+                    <div class="shrink-0 w-10 h-10 rounded-lg bg-white border border-slate-200 flex flex-col items-center justify-center">
+                      <span class="text-[10px] font-bold uppercase text-teal-700">${MONTHS[(e.month||1)-1]}</span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm font-semibold text-slate-800 truncate">${esc(e.title)}</p>
+                      <div class="flex items-center gap-2 mt-1">
+                        <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded border ${d.badge}">${d.short}</span>
+                        <span class="text-[11px] text-slate-500">${esc(e.category || "Event")}</span>
+                      </div>
+                    </div>
+                  </div>`;
+              }).join("") || '<p class="text-xs text-slate-400">All events completed!</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAnnualPlan() {
+      const evs = filteredEvents();
+      const quarters = [
+        { name: "Q1 · Winter / Spring Launch", months: [1, 2, 3] },
+        { name: "Q2 · Easter & Family Season", months: [4, 5, 6] },
+        { name: "Q3 · Summer Retreats & VBS", months: [7, 8, 9] },
+        { name: "Q4 · Fall & Christmas", months: [10, 11, 12] }
+      ];
+
+      const headerControls = `
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="flex items-center gap-2">
+            <button onclick="window.setPlanView('quarter')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition ${state.planView === 'quarter' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Quarterly Board (Q1–Q4)</button>
+            <button onclick="window.setPlanView('month')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition ${state.planView === 'month' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Monthly Timeline</button>
+          </div>
+          <p class="text-xs text-slate-500">Showing <strong>${evs.length}</strong> scheduled events · Click checkbox to mark complete</p>
+        </div>`;
+
+      if (state.planView === "quarter") {
+        return headerControls + `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            ${quarters.map(q => {
+              const qEvs = evs.filter(e => q.months.includes(e.month));
+              return `
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
+                  <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+                    <h3 class="text-sm font-bold">${q.name}</h3>
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/15">${qEvs.length} events</span>
+                  </div>
+                  <div class="p-4 space-y-2.5 flex-1">
+                    ${qEvs.length ? qEvs.map(e => renderEventRow(e)).join("") : '<p class="text-xs text-slate-400 py-6 text-center">No events scheduled in this quarter.</p>'}
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>`;
+      } else {
+        return headerControls + `
+          <div class="space-y-4">
+            ${MONTHS.map((mName, idx) => {
+              const mEvs = evs.filter(e => e.month === idx + 1);
+              if (!mEvs.length) return "";
+              return `
+                <div class="bg-white rounded-2xl border border-slate-200 p-5">
+                  <div class="flex items-center gap-3 mb-3">
+                    <span class="px-3 py-1 rounded-lg bg-teal-700 text-white text-xs font-bold">${mName} 2027</span>
+                    <span class="text-xs text-slate-400">${mEvs.length} item(s)</span>
+                  </div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    ${mEvs.map(e => renderEventRow(e)).join("")}
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>`;
+      }
+    }
+
+    function renderEventRow(e) {
+      const d = deptInfo(e.dept);
+      return `
+        <div class="p-3.5 rounded-xl border ${e.done ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-slate-200 hover:border-teal-300'} transition flex items-start gap-3">
+          <input type="checkbox" ${e.done ? "checked" : ""} onchange="window.toggleEvent('${e.id}', ${!e.done})" class="mt-1 w-4 h-4 rounded accent-teal-700 cursor-pointer" />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${MONTHS[(e.month||1)-1]}</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded border ${d.badge}">${d.short}</span>
+              <span class="text-[10px] font-medium text-slate-400">${esc(e.category || "Event")}</span>
+            </div>
+            <p class="text-sm font-semibold ${e.done ? 'line-through text-slate-400' : 'text-slate-900'}">${esc(e.title)}</p>
+            ${e.details ? `<p class="text-xs text-slate-500 mt-1 leading-relaxed">${esc(e.details)}</p>` : ""}
+          </div>
+          <button onclick="window.deleteEvent('${e.id}')" title="Delete event" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>
+        </div>`;
+    }
+
+    function renderMinistries() {
+      const programme = [
+        ["1:30 PM – 1:32 PM", "Apostle's Creed", "All Together"],
+        ["1:32 PM – 1:55 PM", "Praise & Worship", "YA Worship Team"],
+        ["1:55 PM – 2:00 PM", "Prayer", "YA Member"],
+        ["2:00 PM – 2:03 PM", "Announcement", "YA Captain"],
+        ["2:03 PM – 2:05 PM", "Scripture Reading", "All Together"],
+        ["2:05 PM – 2:35 PM", "Sermon", "Rev. Joshua Choi / Pastor"],
+        ["2:35 PM – 2:45 PM", "Praise & Prayer", "All Together"],
+        ["2:45 PM – 2:47 PM", "Benediction / Lord's Prayer", "Pastor / All Together"]
+      ];
+      return `
+        <!-- 2026 Recap Banner -->
+        <div class="bg-gradient-to-r from-slate-900 to-teal-900 text-white rounded-2xl p-6 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-widest text-teal-300 mb-1">2026 Ministry Foundation</p>
+          <h3 class="text-lg font-bold mb-2">Building Together on 2026's Fruitful Year</h3>
+          <p class="text-sm text-slate-200 leading-relaxed">
+            In 2026, Young Adults held two Joint Retreats with Journey with Christ Church (Feb &amp; Jul), led VBS &amp; Belize Mission children's ministry directly, and began an inductive Bible study on the Gospel of John. In 2027, we launch a dedicated YA Worship Service and unite all three departments under one vision.
+          </p>
+        </div>
+
+        <!-- 4 Pillars -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">1. YA Worship</span>
+            <h4 class="font-bold text-slate-900 mt-2">Every Sunday · 1:30 PM</h4>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Gospel-centered worship in English/bilingual heart language. Invite Toronto young adults for Sunday lunch followed by worship.</p>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <span class="text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded">2. Biweekly Activities</span>
+            <h4 class="font-bold text-slate-900 mt-2">Fellowship &amp; Outreach</h4>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Bowling, escape rooms, lake beach, board games, camping, golf, hiking. Funded via member dues &amp; fundraising.</p>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">3. Bible Study &amp; Small Groups</span>
+            <h4 class="font-bold text-slate-900 mt-2">3–4 Members per Group</h4>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Inductive Bible study (2–3 terms/yr, 8–12 wks) + weekly small groups sharing Living Life QT &amp; prayer. Member leaders launch in H2.</p>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <span class="text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded">4. Two Annual Retreats</span>
+            <h4 class="font-bold text-slate-900 mt-2">Winter AirBnB &amp; Summer Camp</h4>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Deep praise, morning Word meditation, and teaching. Supported by church budget &amp; retreat fees.</p>
+          </div>
+        </div>
+
+        <!-- Worship Order + Teams -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Sample YA Sunday Worship Programme</h3>
+                <p class="text-xs text-slate-500">Every Sunday · 1:30 PM – 2:47 PM (Subject to Pastoral Confirmation)</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">Table 5</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                  <tr><th class="px-6 py-3">Time</th><th class="px-6 py-3">Order of Service</th><th class="px-6 py-3">Led By</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${programme.map(([t, o, l]) => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-6 py-3 text-xs font-mono text-slate-600 whitespace-nowrap">${t}</td>
+                      <td class="px-6 py-3 font-semibold text-slate-900">${o}</td>
+                      <td class="px-6 py-3 text-xs text-slate-600">${l}</td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">YA Officers (2027 Candidates)</h3>
+              <ul class="space-y-2.5 text-xs">
+                <li class="flex justify-between p-2.5 rounded-xl bg-slate-50"><span class="text-slate-500 font-medium">Captain (Liaison)</span><span class="font-bold text-slate-900">Noah Jun</span></li>
+                <li class="flex justify-between p-2.5 rounded-xl bg-slate-50"><span class="text-slate-500 font-medium">Co-Captain</span><span class="font-bold text-slate-900">Daeun Choi</span></li>
+                <li class="flex justify-between p-2.5 rounded-xl bg-slate-50"><span class="text-slate-500 font-medium">Social Media</span><span class="font-bold text-slate-900">Hannah Jun</span></li>
+              </ul>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <h3 class="text-sm font-bold text-slate-900 mb-2">YA Worship Team</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">Noah Jun, Chris Kwag, Daeun Choi, David Lee (이승언), Inae Heo (허인애), Chung Lee (이충혁)</p>
+              <h3 class="text-sm font-bold text-slate-900 mt-4 mb-2">YA Welcome / Newcomer Team</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">Leah Choi, Minseok Park, Hannah Jun, David Lee (이승언), Inae Heo (허인애), Chung Lee (이충혁)</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDirectory() {
+      const mems = filteredMembers();
+      return `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex-1 min-w-[220px]">
+            <input type="text" value="${esc(state.memberSearch)}" oninput="window.setMemberSearch(this.value)" placeholder="Search by name, role, group, or email..." class="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="window.togglePrivacy()" class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${state.privacyMode ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}">
+              ${state.privacyMode ? '🔒 Privacy Mode: ON' : '🔓 Privacy Mode: OFF'}
+            </button>
+            <button onclick="window.openAddMemberModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              + Add Member
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3.5">Name &amp; Group</th>
+                  <th class="px-5 py-3.5">Department / Role</th>
+                  <th class="px-5 py-3.5">Email</th>
+                  <th class="px-5 py-3.5">Phone</th>
+                  <th class="px-5 py-3.5">Address</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${mems.map(m => {
+                  const d = deptInfo(m.dept);
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-5 py-3.5">
+                        <p class="font-semibold text-slate-900">${esc(m.name)}</p>
+                        <span class="text-[11px] text-slate-400">${esc(m.group || "")}</span>
+                      </td>
+                      <td class="px-5 py-3.5">
+                        <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded border ${d.badge} mb-1">${d.short}</span>
+                        <p class="text-xs text-slate-600">${esc(m.role || "Member")}</p>
+                      </td>
+                      <td class="px-5 py-3.5 text-xs text-slate-700">
+                        ${m.email ? `<button onclick="window.copyText('${esc(m.email)}','Email')" class="hover:text-teal-700 hover:underline text-left">${maskValue(m.email, 'email')}</button>` : '<span class="text-slate-300">—</span>'}
+                      </td>
+                      <td class="px-5 py-3.5 text-xs text-slate-700 whitespace-nowrap">
+                        ${m.phone ? `<button onclick="window.copyText('${esc(m.phone)}','Phone')" class="hover:text-teal-700 hover:underline">${maskValue(m.phone, 'phone')}</button>` : '<span class="text-slate-300">—</span>'}
+                      </td>
+                      <td class="px-5 py-3.5 text-xs text-slate-500">${maskValue(m.address, 'address')}</td>
+                    </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCommunity() {
+      const posts = filteredPosts();
+      const channelMsgs = state.messages.filter(m => state.chatChannel === "all" || m.channel === state.chatChannel);
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          <!-- Community Board (3 cols) -->
+          <div class="lg:col-span-3 space-y-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Share Announcement, Agenda, or Prayer Request</h3>
+              <form onsubmit="window.submitPost(event)" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <select id="post-dept" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+                    <option value="all">All Education</option>
+                    <option value="ya">Young Adults</option>
+                    <option value="junior">Junior (유년부)</option>
+                    <option value="children">Children (아동부)</option>
+                  </select>
+                  <select id="post-cat" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+                    <option value="Announcement">📢 Announcement</option>
+                    <option value="Prayer">🙏 Prayer Request</option>
+                    <option value="Agenda">📋 Meeting Agenda</option>
+                    <option value="Fellowship">☕ Fellowship</option>
+                  </select>
+                </div>
+                <input id="post-title" required placeholder="Title..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                <textarea id="post-body" required rows="2" placeholder="Write your update or prayer request..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+                <div class="flex justify-end">
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition">Post to Board</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="space-y-3">
+              ${posts.map(p => {
+                const d = deptInfo(p.dept);
+                return `
+                  <div class="bg-white rounded-2xl p-5 border ${p.pinned ? 'border-teal-300 ring-1 ring-teal-100' : 'border-slate-200'}">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                      <div class="flex items-center gap-2">
+                        ${p.pinned ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-600 text-white">PINNED</span>' : ''}
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${d.badge}">${d.short}</span>
+                        <span class="text-xs font-semibold text-slate-500">${esc(p.category)}</span>
+                      </div>
+                      <span class="text-[11px] text-slate-400">by ${esc(p.author || "Member")}</span>
+                    </div>
+                    <h4 class="text-base font-bold text-slate-900">${esc(p.title)}</h4>
+                    <p class="text-sm text-slate-600 mt-1.5 whitespace-pre-line leading-relaxed">${esc(p.body)}</p>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <button onclick="window.amenPost('${p.id}', ${p.amens || 0})" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-xs font-semibold text-slate-600 transition">
+                        🙏 Amen (${p.amens || 0})
+                      </button>
+                      <button onclick="window.deletePost('${p.id}')" class="text-xs text-slate-400 hover:text-rose-600">Delete</button>
+                    </div>
+                  </div>`;
+              }).join("")}
+            </div>
+          </div>
+
+          <!-- Live Team Chat (2 cols) -->
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 flex flex-col h-[620px] overflow-hidden">
+            <div class="px-4 py-3.5 border-b border-slate-200 bg-slate-50">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-bold text-slate-900">Live Team Chat</h3>
+                <span class="text-[11px] text-emerald-600 font-semibold">● Online</span>
+              </div>
+              <div class="flex gap-1.5 overflow-x-auto">
+                ${DEPTS.map(d => `
+                  <button onclick="window.setChatChannel('${d.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition ${state.chatChannel === d.id ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">${d.short}</button>
+                `).join("")}
+              </div>
+            </div>
+
+            <div id="chat-scroll-box" class="flex-1 p-4 space-y-3 overflow-y-auto scrollbar-thin bg-slate-50/40">
+              ${channelMsgs.length ? channelMsgs.map(m => {
+                const isMe = state.user && m.uid === state.user.uid;
+                return `
+                  <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+                    <span class="text-[10px] text-slate-400 mb-1 px-1">${esc(m.author)} · ${deptInfo(m.channel).short}</span>
+                    <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${isMe ? 'bg-teal-700 text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'}">
+                      ${esc(m.text)}
+                    </div>
+                  </div>`;
+              }).join("") : '<p class="text-xs text-slate-400 text-center py-12">No messages in this channel yet. Say hello!</p>'}
+            </div>
+
+            <form onsubmit="window.sendChat(event)" class="p-3 border-t border-slate-200 bg-white flex gap-2">
+              <input id="chat-input" required placeholder="Message ${deptInfo(state.chatChannel).short}..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Send</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- ACTIONS ---
+    window.setPlanView = (v) => { state.planView = v; renderMain(); };
+    window.setMemberSearch = (v) => { state.memberSearch = v; renderMain(); };
+    window.togglePrivacy = () => { state.privacyMode = !state.privacyMode; renderMain(); };
+    window.setChatChannel = (c) => { state.chatChannel = c; renderMain(); };
+
+    window.toggleEvent = async (id, done) => {
+      await updateDoc(doc(db, "edu_events", id), { done });
+    };
+    window.deleteEvent = async (id) => {
+      if (!confirm("Delete this event from the 2027 plan?")) return;
+      await deleteDoc(doc(db, "edu_events", id));
+      showToast("Event removed");
+    };
+
+    window.submitPost = async (e) => {
+      e.preventDefault();
+      const dept = document.getElementById("post-dept").value;
+      const category = document.getElementById("post-cat").value;
+      const title = document.getElementById("post-title").value.trim();
+      const body = document.getElementById("post-body").value.trim();
+      if (!title || !body) return;
+      await addDoc(collection(db, "edu_posts"), {
+        dept, category, title, body, pinned: false, amens: 0,
+        author: state.user?.displayName || state.user?.email || "Member",
+        createdAt: Date.now()
+      });
+      showToast("Posted to Community Board");
+    };
+
+    window.amenPost = async (id, current) => {
+      await updateDoc(doc(db, "edu_posts", id), { amens: current + 1 });
+    };
+    window.deletePost = async (id) => {
+      if (!confirm("Delete this post?")) return;
+      await deleteDoc(doc(db, "edu_posts", id));
+    };
+
+    window.sendChat = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chat-input");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      await addDoc(collection(db, "edu_chat"), {
+        channel: state.chatChannel,
+        text,
+        author: state.user?.displayName || "Member",
+        uid: state.user?.uid || "",
+        createdAt: Date.now()
+      });
+    };
+
+    // --- MODALS ---
+    function closeModal() {
+      const m = document.getElementById("modal-root");
+      m.classList.add("hidden");
+      m.innerHTML = "";
+    }
+    window.closeModal = closeModal;
+
+    document.getElementById("quick-add-event-btn").addEventListener("click", () => {
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">Add 2027 Event</h3>
+            <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+          </div>
+          <form id="add-event-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Department</label>
+                <select id="ev-dept" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="ya">Young Adults</option>
+                  <option value="junior">Junior (유년부)</option>
+                  <option value="children">Children (아동부)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Month (2027)</label>
+                <select id="ev-month" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                  ${MONTHS.map((mn, i) => `<option value="${i+1}">${mn} 2027</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <select id="ev-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option value="Worship">Worship</option>
+                <option value="Fellowship">Fellowship</option>
+                <option value="Retreat">Retreat / VBS</option>
+                <option value="Outreach">Outreach</option>
+                <option value="Admin">Admin / Meeting</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Event Title</label>
+              <input id="ev-title" required placeholder="e.g., Summer Retreat Planning" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Details / Notes</label>
+              <textarea id="ev-details" rows="2" placeholder="Location, notes, or person in charge..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">Save Event</button>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+      document.getElementById("add-event-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await addDoc(collection(db, "edu_events"), {
+          dept: document.getElementById("ev-dept").value,
+          month: Number(document.getElementById("ev-month").value),
+          category: document.getElementById("ev-cat").value,
+          title: document.getElementById("ev-title").value.trim(),
+          details: document.getElementById("ev-details").value.trim(),
+          done: false
+        });
+        closeModal();
+        showToast("Event added to 2027 plan!");
+      });
+    });
+
+    window.openAddMemberModal = () => {
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">Add Member to Directory</h3>
+            <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+          </div>
+          <form id="add-member-form" class="space-y-3">
+            <input id="m-name" required placeholder="Full Name" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+            <div class="grid grid-cols-2 gap-3">
+              <select id="m-dept" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option value="ya">Young Adults</option>
+                <option value="junior">Junior (유년부)</option>
+                <option value="children">Children (아동부)</option>
+              </select>
+              <input id="m-group" placeholder="Group (e.g., Teachers)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <input id="m-role" placeholder="Role (e.g., Worship Team)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+            <input id="m-email" type="email" placeholder="Email Address" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+            <input id="m-phone" placeholder="Phone Number" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+            <input id="m-address" placeholder="Home Address (Optional)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Add Member</button>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+      document.getElementById("add-member-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await addDoc(collection(db, "edu_members"), {
+          name: document.getElementById("m-name").value.trim(),
+          dept: document.getElementById("m-dept").value,
+          group: document.getElementById("m-group").value.trim() || "Member",
+          role: document.getElementById("m-role").value.trim() || "Member",
+          email: document.getElementById("m-email").value.trim(),
+          phone: document.getElementById("m-phone").value.trim(),
+          address: document.getElementById("m-address").value.trim()
+        });
+        closeModal();
+        showToast("Member added to directory!");
+      });
+    };
+  </script>
+</body>
+</html>
