@@ -255,15 +255,17 @@
         },
         depts: {
           all: "교육부 전체",
-          ya: "1. 청년부 (YA)",
-          junior: "2. 유년부",
-          children: "3. 아동부"
+          ya: "청년부 (YA)",
+          youth: "청소년부 (Youth)",
+          junior: "아동 2부 (유년·초등)",
+          children: "아동 1부 (영유아·유치)"
         },
         deptShort: {
           all: "전체",
           ya: "청년부",
-          junior: "유년부",
-          children: "아동부"
+          youth: "청소년부",
+          junior: "아동 2부",
+          children: "아동 1부"
         },
         heroBadge: "2027 EDUCATION MINISTRY",
         heroTitle: "평범함 속에서 다름을 제시하는 교육부",
@@ -360,15 +362,17 @@
         },
         depts: {
           all: "All Education",
-          ya: "1. Young Adults",
-          junior: "2. Junior (유년부)",
-          children: "3. Children (아동부)"
+          ya: "Young Adults (청년부)",
+          youth: "Youth (청소년부)",
+          junior: "Children 2 (아동 2부)",
+          children: "Children 1 (아동 1부)"
         },
         deptShort: {
           all: "All",
-          ya: "Young Adults",
-          junior: "Junior",
-          children: "Children"
+          ya: "YA",
+          youth: "Youth",
+          junior: "Child 2",
+          children: "Child 1"
         },
         heroBadge: "2027 EDUCATION MINISTRY",
         heroTitle: "Next Generation Growing Together",
@@ -446,6 +450,7 @@
     const DEPT_STYLES = {
       all: "bg-[#EAE3D9] text-[#3F372F] border-[#DDD4C7]",
       ya: "bg-indigo-50 text-indigo-700 border-indigo-200",
+      youth: "bg-teal-50 text-teal-700 border-teal-200",
       junior: "bg-amber-50 text-amber-800 border-amber-200",
       children: "bg-rose-50 text-rose-700 border-rose-200"
     };
@@ -505,14 +510,24 @@
     ];
 
     const SEED_BUDGET = [
-      { dept: "ya", title: "Winter Retreat (AirBnB 2N3D · 겨울 수련회)", source: "Church Budget + Fees", planned: 1500, actual: 0, status: "planned" },
-      { dept: "ya", title: "Summer Retreat (Camping · 여름 수련회)", source: "Church Budget + Fees", planned: 1500, actual: 0, status: "planned" },
-      { dept: "ya", title: "Biweekly Activities & BBQ (격주 액티비티)", source: "Member Dues / Fundraising", planned: 800, actual: 0, status: "planned" },
-      { dept: "ya", title: "Easter & Parents' Day Outreach (부활절·어버이날)", source: "Church Budget", planned: 450, actual: 0, status: "planned" },
-      { dept: "junior", title: "2027 Summer VBS & Curriculum (유년부 VBS·교재)", source: "Church Budget", planned: 1200, actual: 0, status: "planned" },
-      { dept: "junior", title: "Talent Market & Snacks (달란트 잔치·간식)", source: "Church Budget", planned: 600, actual: 0, status: "planned" },
-      { dept: "children", title: "Summer VBS & Craft Supplies (아동부 VBS·미술재료)", source: "Church Budget", planned: 900, actual: 0, status: "planned" },
-      { dept: "children", title: "Weekly Snacks & Holiday Gifts (주일 간식·절기 선물)", source: "Church Budget", planned: 500, actual: 0, status: "planned" }
+      // 아동 1부 (영유아·유치부) — 합계 $4,400
+      { code: "301", dept: "children", title: "영유아, 유치부 교육비", source: "교육용품, 교재, 간식 등", planned: 1200, prevBudget: 1000, prevActual: 698.47, change: "+20%", isNew: false, status: "approved" },
+      { code: "302", dept: "children", title: "영유아, 유치부 행사비", source: "여름 VBS (연합으로 진행시 회비 보조금)", planned: 1200, prevBudget: 1000, prevActual: 668.96, change: "+20%", isNew: false, status: "approved" },
+      { code: "303", dept: "children", title: "Childcare Payroll", source: "금요기도회, 사경회, 양육 프로그램 Childcare", planned: 2000, prevBudget: 5000, prevActual: 1180.00, change: "-60%", isNew: false, status: "approved" },
+      // 아동 2부 (아동부) — 합계 $5,500
+      { code: "311", dept: "junior", title: "아동부 교육비", source: "교육용품, 교재, 간식 등", planned: 1800, prevBudget: 2500, prevActual: 1296.17, change: "-28%", isNew: false, status: "approved" },
+      { code: "312", dept: "junior", title: "아동부 행사비", source: "여름 VBS (연합으로 진행시 회비 보조금)", planned: 1200, prevBudget: 1500, prevActual: 830.90, change: "-20%", isNew: false, status: "approved" },
+      { code: "313", dept: "junior", title: "아동부 수련회비", source: "신설 항목", planned: 2500, prevBudget: 0, prevActual: 0, change: "신설", isNew: true, status: "approved" },
+      // 청소년부 — 합계 $7,400
+      { code: "321", dept: "youth", title: "청소년부 교육비", source: "신설 항목", planned: 1200, prevBudget: 0, prevActual: 0, change: "신설", isNew: true, status: "approved" },
+      { code: "322", dept: "youth", title: "청소년부 행사비", source: "신설 항목", planned: 600, prevBudget: 0, prevActual: 0, change: "신설", isNew: true, status: "approved" },
+      { code: "323", dept: "youth", title: "청소년부 수련회비", source: "신설 항목", planned: 2000, prevBudget: 0, prevActual: 0, change: "신설", isNew: true, status: "approved" },
+      { code: "324", dept: "youth", title: "청소년부 사역비", source: "신설 항목", planned: 3600, prevBudget: 0, prevActual: 0, change: "신설", isNew: true, status: "approved" },
+      // 청년부 — 합계 $11,600
+      { code: "331", dept: "ya", title: "청년부 교육비", source: "교재, 주중 말씀훈련 비용", planned: 500, prevBudget: 1000, prevActual: 0, change: "-50%", isNew: false, status: "approved" },
+      { code: "332", dept: "ya", title: "청년부 행사비", source: "월별 자체 모임 지원", planned: 1100, prevBudget: 3000, prevActual: 278.85, change: "-63%", isNew: false, status: "approved" },
+      { code: "333", dept: "ya", title: "청년부 수련회비", source: "자체 수련회, 연합행사 지원", planned: 4000, prevBudget: 3000, prevActual: 3620.84, change: "+33%", isNew: false, status: "approved" },
+      { code: "334", dept: "ya", title: "청년부 사역비", source: "신설 항목", planned: 6000, prevBudget: 0, prevActual: 0, change: "신설", isNew: true, status: "approved" }
     ];
 
     const SEED_POSTS = [
@@ -540,7 +555,7 @@
       privacyMode: true,
       memberSearch: "",
       chatChannel: "all",
-      budgetSubTab: "expenses",
+      budgetSubTab: "plan",
       events: [],
       members: [],
       budget: [],
@@ -665,15 +680,15 @@
         renderMain();
       }));
 
-      unsubs.push(onSnapshot(collection(db, "edu_budget"), async (snap) => {
+      unsubs.push(onSnapshot(collection(db, "edu_budget_2027"), async (snap) => {
         if (snap.empty && !state.seeded.budget) {
           state.seeded.budget = true;
           const b = writeBatch(db);
-          SEED_BUDGET.forEach(item => b.set(doc(collection(db, "edu_budget")), item));
+          SEED_BUDGET.forEach(item => b.set(doc(collection(db, "edu_budget_2027")), item));
           await b.commit();
           return;
         }
-        state.budget = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.budget = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.code || "999").localeCompare(String(b.code || "999")));
         renderMain();
       }));
 
@@ -749,7 +764,7 @@
         </button>`;
       }).join("");
 
-      document.getElementById("dept-nav").innerHTML = ["all", "ya", "junior", "children"].map(id => {
+      document.getElementById("dept-nav").innerHTML = ["all", "children", "junior", "youth", "ya"].map(id => {
         const active = state.activeDept === id;
         return `<button onclick="window.setDept('${id}')" class="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${active ? 'bg-white text-[#26221E] border border-[#E3DCD1] shadow-2xs' : 'text-[#7A7267] hover:bg-[#EAE4DC]/60 hover:text-[#26221E]'}">
           <span>${L.depts[id]}</span>
@@ -979,7 +994,7 @@
             <div class="mt-4 pt-4 border-t border-[#F0EAE1]">
               <p class="text-[11px] font-bold uppercase tracking-wider text-[#9A9084] mb-2.5">${L.deptSummary}</p>
               <div class="space-y-2">
-                ${["ya", "junior", "children"].map(id => {
+                ${["children", "junior", "youth", "ya"].map(id => {
                   const dEvs = state.events.filter(e => e.dept === id);
                   const dDone = dEvs.filter(e => e.done).length;
                   return `
@@ -1150,48 +1165,80 @@
           </div>`}
         </div>`;
 
-      const planSection = `
+      const deptSummaryCards = `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          ${["children", "junior", "youth", "ya"].map(dId => {
+            const dBudget = state.budget.filter(x => x.dept === dId).reduce((s, x) => s + Number(x.planned || 0), 0);
+            const dSpent = state.expenses.filter(x => x.dept === dId).reduce((s, x) => s + Number(x.amount || 0), 0);
+            const isSel = state.activeDept === dId;
+            return `
+              <button onclick="window.setDept('${isSel ? 'all' : dId}')" class="text-left p-3.5 rounded-2xl border transition ${isSel ? 'bg-[#26221E] text-white border-[#26221E]' : 'bg-white hover:bg-[#FAF8F5] border-[#EAE4DB]'}">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] font-bold ${isSel ? 'text-[#BCE0E0]' : 'text-[#7A7267]'}">${L.deptShort[dId]}</span>
+                  <span class="text-[10px] font-semibold ${isSel ? 'text-stone-300' : 'text-[#9A9084]'}">${dBudget > 0 ? Math.round((dSpent/dBudget)*100) : 0}%</span>
+                </div>
+                <p class="text-base font-extrabold ${isSel ? 'text-white' : 'text-[#26221E]'}">${money(dBudget)}</p>
+                <p class="text-[10px] mt-0.5 ${isSel ? 'text-stone-300' : 'text-[#8C8275]'}">${state.lang === 'ko' ? '지출' : 'Spent'} ${money(dSpent)}</p>
+              </button>`;
+          }).join("")}
+        </div>`;
+
+      const planSection = deptSummaryCards + `
         <div class="warm-card rounded-2xl overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead class="bg-[#FAF8F5] text-[11px] uppercase font-bold text-[#8C8275] border-b border-[#EAE4DB]">
                 <tr>
-                  <th class="px-5 py-3.5">${L.colItem}</th>
-                  <th class="px-5 py-3.5">${L.colDept}</th>
-                  <th class="px-5 py-3.5 text-right">${L.colPlanned}</th>
-                  <th class="px-5 py-3.5 text-right">${L.colActual}</th>
-                  <th class="px-5 py-3.5 text-right">${L.colRemain}</th>
-                  <th class="px-5 py-3.5 text-center">${L.colStatus}</th>
-                  <th class="px-4 py-3.5"></th>
+                  <th class="px-4 py-3.5">Code</th>
+                  <th class="px-4 py-3.5">${L.colItem}</th>
+                  <th class="px-4 py-3.5">${L.colDept}</th>
+                  <th class="px-4 py-3.5 text-right">${L.colPlanned}</th>
+                  <th class="px-4 py-3.5 text-right">${L.colActual}</th>
+                  <th class="px-4 py-3.5 text-right">${L.colRemain}</th>
+                  <th class="px-4 py-3.5 text-center">${L.colStatus}</th>
+                  <th class="px-3 py-3.5"></th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#F1ECE4]">
                 ${items.map(b => {
                   const spent = spentByBudget[b.id] || 0;
                   const left = Number(b.planned || 0) - spent;
+                  const chgPill = b.isNew || b.change === "신설"
+                    ? '<span class="ml-1.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200">신설</span>'
+                    : (b.change ? `<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F3EFE9] text-[#6A6258]">${esc(b.change)}</span>` : '');
                   return `
                   <tr class="hover:bg-[#FAF8F5] transition">
-                    <td class="px-5 py-3.5">
-                      <p class="font-bold text-[#26221E] text-[13px]">${esc(b.title)}</p>
-                      <p class="text-[11px] text-[#8C8275] mt-0.5">${esc(b.source || "")}</p>
+                    <td class="px-4 py-3.5 font-mono text-xs font-bold text-[#4B8585] whitespace-nowrap">${esc(b.code || "—")}</td>
+                    <td class="px-4 py-3.5">
+                      <p class="font-bold text-[#26221E] text-[13px] flex items-center flex-wrap">${esc(b.title)}${chgPill}</p>
+                      <p class="text-[11px] text-[#8C8275] mt-0.5">${esc(b.source || "")}${b.prevBudget ? ` · 2026: ${money(b.prevBudget)}` : ""}</p>
                     </td>
-                    <td class="px-5 py-3.5">
-                      <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${DEPT_STYLES[b.dept] || DEPT_STYLES.all}">${L.deptShort[b.dept] || b.dept}</span>
+                    <td class="px-4 py-3.5">
+                      <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${DEPT_STYLES[b.dept] || DEPT_STYLES.all}">${L.deptShort[b.dept] || b.dept}</span>
                     </td>
-                    <td class="px-5 py-3.5 text-right font-semibold text-[#5E564D] whitespace-nowrap">${money(b.planned)}</td>
-                    <td class="px-5 py-3.5 text-right font-bold text-[#2E6F6F] whitespace-nowrap">${money(spent)}</td>
-                    <td class="px-5 py-3.5 text-right font-semibold ${left < 0 ? 'text-rose-600' : 'text-[#5E564D]'} whitespace-nowrap">${money(left)}</td>
-                    <td class="px-5 py-3.5 text-center">
+                    <td class="px-4 py-3.5 text-right font-extrabold text-[#26221E] whitespace-nowrap">${money(b.planned)}</td>
+                    <td class="px-4 py-3.5 text-right font-bold text-[#2E6F6F] whitespace-nowrap">${money(spent)}</td>
+                    <td class="px-4 py-3.5 text-right font-semibold ${left < 0 ? 'text-rose-600' : 'text-[#5E564D]'} whitespace-nowrap">${money(left)}</td>
+                    <td class="px-4 py-3.5 text-center">
                       <button onclick="window.cycleBudgetStatus('${b.id}', '${b.status || 'planned'}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${statusBadge(b.status)}">
                         ${L.statusMap[b.status] || b.status}
                       </button>
                     </td>
-                    <td class="px-4 py-3.5 text-right">
+                    <td class="px-3 py-3.5 text-right">
                       <button onclick="window.deleteBudget('${b.id}')" class="text-[#C7BEB2] hover:text-rose-600 text-xs p-1">✕</button>
                     </td>
                   </tr>`;
                 }).join("")}
               </tbody>
+              <tfoot class="bg-[#F3EFE9] font-extrabold text-[#26221E] border-t-2 border-[#DDD4C7]">
+                <tr>
+                  <td class="px-4 py-3 text-xs" colspan="3">${state.lang === 'ko' ? '합계 (Total)' : 'Total'} (${L.depts[state.activeDept]})</td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">${money(totalPlanned)}</td>
+                  <td class="px-4 py-3 text-right text-[#2E6F6F] whitespace-nowrap">${money(totalActual)}</td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">${money(remaining)}</td>
+                  <td colspan="2"></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>`;
@@ -1358,9 +1405,10 @@
                 <div class="grid grid-cols-2 gap-3">
                   <select id="post-dept" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-xs font-semibold">
                     <option value="all">${L.depts.all}</option>
-                    <option value="ya">${L.depts.ya}</option>
-                    <option value="junior">${L.depts.junior}</option>
                     <option value="children">${L.depts.children}</option>
+                    <option value="junior">${L.depts.junior}</option>
+                    <option value="youth">${L.depts.youth}</option>
+                    <option value="ya">${L.depts.ya}</option>
                   </select>
                   <select id="post-cat" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-xs font-semibold">
                     <option value="Announcement">📢 Announcement</option>
@@ -1405,7 +1453,7 @@
                 <span class="text-[11px] font-bold text-emerald-600">${L.online}</span>
               </div>
               <div class="flex gap-1.5 overflow-x-auto">
-                ${["all","ya","junior","children"].map(id => `
+                ${["all","children","junior","youth","ya"].map(id => `
                   <button onclick="window.setChatChannel('${id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${state.chatChannel === id ? 'bg-[#26221E] text-white' : 'bg-white border border-[#E6DFD5] text-[#6A6258]'}">${L.deptShort[id]}</button>
                 `).join("")}
               </div>
@@ -1445,15 +1493,15 @@
       if (val === null) return;
       const num = Number(val);
       if (isNaN(num) || num < 0) return showToast("올바른 숫자를 입력해 주세요.");
-      await updateDoc(doc(db, "edu_budget", id), { actual: num });
+      await updateDoc(doc(db, "edu_budget_2027", id), { actual: num });
       showToast("집행액이 업데이트되었습니다.");
     };
     window.cycleBudgetStatus = async (id, current) => {
       const order = ["planned", "approved", "paid"];
       const next = order[(order.indexOf(current) + 1) % order.length];
-      await updateDoc(doc(db, "edu_budget", id), { status: next });
+      await updateDoc(doc(db, "edu_budget_2027", id), { status: next });
     };
-    window.deleteBudget = async (id) => { if (confirm("Delete this budget item?")) { await deleteDoc(doc(db, "edu_budget", id)); showToast("Deleted"); } };
+    window.deleteBudget = async (id) => { if (confirm("Delete this budget item?")) { await deleteDoc(doc(db, "edu_budget_2027", id)); showToast("Deleted"); } };
 
     window.submitPost = async (e) => {
       e.preventDefault();
@@ -1503,9 +1551,10 @@
           <form id="add-ev-form" class="space-y-3">
             <div class="grid grid-cols-2 gap-3">
               <select id="ev-dept" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
-                <option value="ya">Young Adults (청년부)</option>
-                <option value="junior">Junior (유년부)</option>
-                <option value="children">Children (아동부)</option>
+                <option value="children">아동 1부 (영유아·유치)</option>
+                <option value="junior">아동 2부 (아동부)</option>
+                <option value="youth">청소년부 (Youth)</option>
+                <option value="ya">청년부 (YA)</option>
               </select>
               <select id="ev-month" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
                 ${Array.from({length:12},(_,i)=>`<option value="${i+1}">${monthLabel(i+1)} 2027</option>`).join("")}
@@ -1552,11 +1601,15 @@
           </div>
           <form id="add-bud-form" class="space-y-3">
             <select id="b-dept" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
-              <option value="ya">Young Adults (청년부)</option>
-              <option value="junior">Junior (유년부)</option>
-              <option value="children">Children (아동부)</option>
+              <option value="children">아동 1부 (영유아·유치)</option>
+              <option value="junior">아동 2부 (아동부)</option>
+              <option value="youth">청소년부 (Youth)</option>
+              <option value="ya">청년부 (YA)</option>
             </select>
-            <input id="b-title" required placeholder="항목명 / Item Name (예: 여름 수련회)" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+            <div class="grid grid-cols-3 gap-3">
+              <input id="b-code" placeholder="코드 (예: 335)" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm font-mono" />
+              <input id="b-title" required placeholder="항목명 / Item Name" class="col-span-2 px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+            </div>
             <input id="b-source" placeholder="재원 / Funding Source (예: 교회 예산, 회비)" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
             <div class="grid grid-cols-2 gap-3">
               <input id="b-planned" type="number" min="0" required placeholder="편성 예산 ($)" class="px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
@@ -1571,13 +1624,16 @@
       m.classList.remove("hidden");
       document.getElementById("add-bud-form").addEventListener("submit", async (e) => {
         e.preventDefault();
-        await addDoc(collection(db, "edu_budget"), {
+        await addDoc(collection(db, "edu_budget_2027"), {
+          code: document.getElementById("b-code").value.trim() || "—",
           dept: document.getElementById("b-dept").value,
           title: document.getElementById("b-title").value.trim(),
           source: document.getElementById("b-source").value.trim() || "Church Budget",
           planned: Number(document.getElementById("b-planned").value || 0),
           actual: Number(document.getElementById("b-actual").value || 0),
-          status: "planned"
+          isNew: true,
+          change: "신설",
+          status: "approved"
         });
         window.closeModal();
         showToast("예산 항목이 추가되었습니다.");
@@ -1596,9 +1652,10 @@
             <input id="m-name" required placeholder="Full Name / 성함" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
             <div class="grid grid-cols-2 gap-3">
               <select id="m-dept" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
-                <option value="ya">Young Adults</option>
-                <option value="junior">Junior (유년부)</option>
-                <option value="children">Children (아동부)</option>
+                <option value="children">아동 1부 (영유아·유치)</option>
+                <option value="junior">아동 2부 (아동부)</option>
+                <option value="youth">청소년부 (Youth)</option>
+                <option value="ya">청년부 (YA)</option>
               </select>
               <input id="m-group" placeholder="Group (e.g., Teachers)" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
             </div>
@@ -1712,9 +1769,10 @@
               <div>
                 <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '부서' : 'Department'}</label>
                 <select id="ex-dept" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
+                  <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>${isKo ? '아동 1부 (영유아·유치)' : 'Children 1'}</option>
+                  <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>${isKo ? '아동 2부 (아동부)' : 'Children 2'}</option>
+                  <option value="youth" ${defaultDept === 'youth' ? 'selected' : ''}>${isKo ? '청소년부 (Youth)' : 'Youth'}</option>
                   <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>${isKo ? '청년부 (YA)' : 'Young Adults'}</option>
-                  <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>${isKo ? '유년부' : 'Junior'}</option>
-                  <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>${isKo ? '아동부' : 'Children'}</option>
                 </select>
               </div>
               <div>
@@ -1727,7 +1785,7 @@
               <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '연결 예산 항목' : 'Budget Category'}</label>
               <select id="ex-budget" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
                 <option value="">${isKo ? '기타 / 직접 입력' : 'General / Unassigned'}</option>
-                ${state.budget.map(b => `<option value="${b.id}">${esc(b.title)} (${t().deptShort[b.dept] || b.dept})</option>`).join("")}
+                ${state.budget.map(b => `<option value="${b.id}">[${esc(b.code || '-')}] ${esc(b.title)} (${t().deptShort[b.dept] || b.dept})</option>`).join("")}
               </select>
             </div>
 
