@@ -288,18 +288,30 @@
         monthView: "월별 타임라인",
         showingEvents: "개의 예정된 일정 · 체크박스로 완료 표시",
         noEventsQ: "이 분기에 등록된 일정이 없습니다.",
-        // Budget
+        // Budget & Expenses
         totalBudget: "총 편성 예산",
-        totalSpent: "실제 집행액",
+        totalSpent: "총 지출액 (영수증)",
         remaining: "남은 잔액",
         budgetUsage: "예산 집행률",
-        budgetNote: "수련회는 교회 예산+회비, 액티비티는 회비/펀드레이징으로 운영됩니다. (영수증 → 지출결의서 → 총무부 → 재정부 환급)",
+        budgetNote: "지출 후 영수증 사진을 바로 올리면 부서별 지출액이 자동 합산됩니다. (영수증 제출 → 총무부 승인 → 재정부 환급)",
+        addExpense: "+ 지출 · 영수증 등록",
+        subTabExpenses: "🧾 지출 내역 & 영수증",
+        subTabPlan: "📊 편성 예산표",
         colItem: "항목 / 내역",
         colDept: "부서",
         colPlanned: "편성 예산",
-        colActual: "집행액",
+        colActual: "지출액",
+        colRemain: "잔액",
         colStatus: "상태",
+        colDate: "날짜",
+        colReceipt: "영수증",
+        colAmount: "금액",
+        noExpenses: "아직 등록된 지출 내역이 없습니다. 위 버튼으로 첫 영수증을 등록해 보세요!",
+        viewReceipt: "영수증 보기",
+        noReceipt: "없음",
+        downloadReceipt: "영수증 이미지 저장",
         statusMap: { planned: "예정", approved: "승인", paid: "집행완료" },
+        expStatusMap: { submitted: "제출됨", approved: "총무부승인", reimbursed: "환급완료" },
         // Directory
         searchPlaceholder: "이름, 역할, 그룹, 이메일 검색...",
         privacyOn: "🔒 개인정보 가림: ON",
@@ -381,18 +393,30 @@
         monthView: "Monthly Timeline",
         showingEvents: "scheduled events · Click checkbox to complete",
         noEventsQ: "No events scheduled in this quarter.",
-        // Budget
+        // Budget & Expenses
         totalBudget: "Total Budget",
-        totalSpent: "Actual Spent",
+        totalSpent: "Total Spent (Receipts)",
         remaining: "Remaining",
         budgetUsage: "Budget Utilized",
-        budgetNote: "Retreats are funded by church budget & fees; YA activities via dues & fundraising. (Receipt → Voucher → Admin → Finance)",
+        budgetNote: "Upload receipt photos right after spending — department totals update automatically. (Submitted → Admin Approved → Reimbursed)",
+        addExpense: "+ Log Expense & Receipt",
+        subTabExpenses: "🧾 Expenses & Receipts",
+        subTabPlan: "📊 Budget Plan",
         colItem: "Item / Description",
         colDept: "Dept",
         colPlanned: "Planned",
         colActual: "Spent",
+        colRemain: "Left",
         colStatus: "Status",
+        colDate: "Date",
+        colReceipt: "Receipt",
+        colAmount: "Amount",
+        noExpenses: "No expenses logged yet. Tap the button above to upload your first receipt!",
+        viewReceipt: "View Receipt",
+        noReceipt: "None",
+        downloadReceipt: "Download Receipt",
         statusMap: { planned: "Planned", approved: "Approved", paid: "Paid" },
+        expStatusMap: { submitted: "Submitted", approved: "Approved", reimbursed: "Reimbursed" },
         // Directory
         searchPlaceholder: "Search name, role, group, or email...",
         privacyOn: "🔒 Privacy Mode: ON",
@@ -516,9 +540,11 @@
       privacyMode: true,
       memberSearch: "",
       chatChannel: "all",
+      budgetSubTab: "expenses",
       events: [],
       members: [],
       budget: [],
+      expenses: [],
       posts: [],
       messages: [],
       seeded: { events: false, members: false, budget: false, posts: false }
@@ -651,6 +677,11 @@
         renderMain();
       }));
 
+      unsubs.push(onSnapshot(query(collection(db, "edu_expenses"), orderBy("createdAt", "desc")), (snap) => {
+        state.expenses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderMain();
+      }));
+
       unsubs.push(onSnapshot(query(collection(db, "edu_posts"), orderBy("createdAt", "desc")), async (snap) => {
         if (snap.empty && !state.seeded.posts) {
           state.seeded.posts = true;
@@ -738,8 +769,8 @@
 
       const qBtn = document.getElementById("quick-add-btn");
       if (state.activeTab === "budget") {
-        qBtn.textContent = L.addBudget;
-        qBtn.onclick = () => window.openAddBudgetModal();
+        qBtn.textContent = L.addExpense;
+        qBtn.onclick = () => window.openAddExpenseModal();
       } else {
         qBtn.textContent = L.addEvent;
         qBtn.onclick = () => window.openAddEventModal();
@@ -842,8 +873,9 @@
       const evs = filtered(state.events);
       const upcoming = evs.filter(e => !e.done).slice(0, 4);
       const bud = filtered(state.budget);
+      const exps = filtered(state.expenses);
       const totalPlanned = bud.reduce((s, b) => s + Number(b.planned || 0), 0);
-      const totalActual = bud.reduce((s, b) => s + Number(b.actual || 0), 0);
+      const totalActual = exps.reduce((s, x) => s + Number(x.amount || 0), 0);
 
       return `
         <!-- Hero Banner (Like Reference Image) -->
@@ -1035,20 +1067,134 @@
         </div>`;
     }
 
-    // --- 3. BUDGET TAB (Simple & Essential) ---
+    // --- 3. BUDGET & EXPENSE RECEIPTS TAB ---
     function renderBudget() {
       const L = t();
       const items = filtered(state.budget);
+      const exps = filtered(state.expenses);
       const totalPlanned = items.reduce((s, x) => s + Number(x.planned || 0), 0);
-      const totalActual = items.reduce((s, x) => s + Number(x.actual || 0), 0);
+      const totalActual = exps.reduce((s, x) => s + Number(x.amount || 0), 0);
       const remaining = totalPlanned - totalActual;
       const pct = totalPlanned > 0 ? Math.min(100, Math.round((totalActual / totalPlanned) * 100)) : 0;
 
+      // Auto-sum expenses per budget item
+      const spentByBudget = {};
+      exps.forEach(e => {
+        const key = e.budgetId || "__unassigned";
+        spentByBudget[key] = (spentByBudget[key] || 0) + Number(e.amount || 0);
+      });
+
+      const expStatusBadge = (st) => {
+        if (st === "reimbursed") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+        if (st === "approved") return "bg-sky-50 text-sky-700 border-sky-200";
+        return "bg-amber-50 text-amber-800 border-amber-200";
+      };
       const statusBadge = (st) => {
         if (st === "paid") return "bg-emerald-50 text-emerald-700 border-emerald-200";
         if (st === "approved") return "bg-sky-50 text-sky-700 border-sky-200";
         return "bg-amber-50 text-amber-800 border-amber-200";
       };
+
+      const expensesSection = `
+        <div class="warm-card rounded-2xl overflow-hidden">
+          ${exps.length ? `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-[#FAF8F5] text-[11px] uppercase font-bold text-[#8C8275] border-b border-[#EAE4DB]">
+                <tr>
+                  <th class="px-4 py-3.5">${L.colDate}</th>
+                  <th class="px-4 py-3.5">${L.colItem}</th>
+                  <th class="px-4 py-3.5">${L.colDept}</th>
+                  <th class="px-4 py-3.5 text-center">${L.colReceipt}</th>
+                  <th class="px-4 py-3.5 text-right">${L.colAmount}</th>
+                  <th class="px-4 py-3.5 text-center">${L.colStatus}</th>
+                  <th class="px-3 py-3.5"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#F1ECE4]">
+                ${exps.map(e => `
+                  <tr class="hover:bg-[#FAF8F5] transition">
+                    <td class="px-4 py-3.5 text-xs font-mono text-[#7A7267] whitespace-nowrap">${esc(e.date || "")}</td>
+                    <td class="px-4 py-3.5">
+                      <p class="font-bold text-[#26221E] text-[13px]">${esc(e.description)}</p>
+                      <p class="text-[11px] text-[#8C8275] mt-0.5">${esc(e.budgetTitle || "")}${e.paidBy ? ` · ${esc(e.paidBy)}` : ""}</p>
+                    </td>
+                    <td class="px-4 py-3.5">
+                      <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">${L.deptShort[e.dept] || e.dept}</span>
+                    </td>
+                    <td class="px-4 py-3.5 text-center">
+                      ${e.receiptData
+                        ? `<button onclick="window.viewReceipt('${e.id}')" class="inline-flex items-center gap-1.5 p-1 pr-2.5 rounded-xl bg-[#F3EFE9] hover:bg-[#E7DFD3] border border-[#E2D9CC] transition">
+                             <img src="${e.receiptData}" alt="Receipt" class="w-7 h-7 rounded-lg object-cover border border-white" />
+                             <span class="text-[11px] font-bold text-[#2E6F6F]">${L.viewReceipt}</span>
+                           </button>`
+                        : `<span class="text-[11px] text-[#B8AEA0]">${L.noReceipt}</span>`}
+                    </td>
+                    <td class="px-4 py-3.5 text-right font-extrabold text-[#26221E] whitespace-nowrap">${money(e.amount)}</td>
+                    <td class="px-4 py-3.5 text-center">
+                      <button onclick="window.cycleExpenseStatus('${e.id}', '${e.status || 'submitted'}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${expStatusBadge(e.status)}" title="Click to change status">
+                        ${L.expStatusMap[e.status] || e.status}
+                      </button>
+                    </td>
+                    <td class="px-3 py-3.5 text-right">
+                      <button onclick="window.deleteExpense('${e.id}')" class="text-[#C7BEB2] hover:text-rose-600 text-xs p-1">✕</button>
+                    </td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>` : `
+          <div class="p-10 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-[#F3EFE9] mx-auto flex items-center justify-center text-2xl mb-3">🧾</div>
+            <p class="text-xs sm:text-sm font-semibold text-[#7A7267] mb-4">${L.noExpenses}</p>
+            <button onclick="window.openAddExpenseModal()" class="px-4 py-2.5 rounded-xl bg-[#2E6F6F] hover:bg-[#245A5A] text-white text-xs font-bold shadow-xs transition">${L.addExpense}</button>
+          </div>`}
+        </div>`;
+
+      const planSection = `
+        <div class="warm-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-[#FAF8F5] text-[11px] uppercase font-bold text-[#8C8275] border-b border-[#EAE4DB]">
+                <tr>
+                  <th class="px-5 py-3.5">${L.colItem}</th>
+                  <th class="px-5 py-3.5">${L.colDept}</th>
+                  <th class="px-5 py-3.5 text-right">${L.colPlanned}</th>
+                  <th class="px-5 py-3.5 text-right">${L.colActual}</th>
+                  <th class="px-5 py-3.5 text-right">${L.colRemain}</th>
+                  <th class="px-5 py-3.5 text-center">${L.colStatus}</th>
+                  <th class="px-4 py-3.5"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#F1ECE4]">
+                ${items.map(b => {
+                  const spent = spentByBudget[b.id] || 0;
+                  const left = Number(b.planned || 0) - spent;
+                  return `
+                  <tr class="hover:bg-[#FAF8F5] transition">
+                    <td class="px-5 py-3.5">
+                      <p class="font-bold text-[#26221E] text-[13px]">${esc(b.title)}</p>
+                      <p class="text-[11px] text-[#8C8275] mt-0.5">${esc(b.source || "")}</p>
+                    </td>
+                    <td class="px-5 py-3.5">
+                      <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${DEPT_STYLES[b.dept] || DEPT_STYLES.all}">${L.deptShort[b.dept] || b.dept}</span>
+                    </td>
+                    <td class="px-5 py-3.5 text-right font-semibold text-[#5E564D] whitespace-nowrap">${money(b.planned)}</td>
+                    <td class="px-5 py-3.5 text-right font-bold text-[#2E6F6F] whitespace-nowrap">${money(spent)}</td>
+                    <td class="px-5 py-3.5 text-right font-semibold ${left < 0 ? 'text-rose-600' : 'text-[#5E564D]'} whitespace-nowrap">${money(left)}</td>
+                    <td class="px-5 py-3.5 text-center">
+                      <button onclick="window.cycleBudgetStatus('${b.id}', '${b.status || 'planned'}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${statusBadge(b.status)}">
+                        ${L.statusMap[b.status] || b.status}
+                      </button>
+                    </td>
+                    <td class="px-4 py-3.5 text-right">
+                      <button onclick="window.deleteBudget('${b.id}')" class="text-[#C7BEB2] hover:text-rose-600 text-xs p-1">✕</button>
+                    </td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
 
       return `
         <!-- 3 Clean KPI Cards -->
@@ -1071,59 +1217,29 @@
           <div class="warm-card rounded-2xl p-5">
             <p class="text-xs font-bold text-[#8C8275]">${L.remaining}</p>
             <p class="text-2xl sm:text-3xl font-extrabold ${remaining < 0 ? 'text-rose-600' : 'text-[#26221E]'} mt-1.5">${money(remaining)}</p>
-            <p class="text-[11px] text-[#9A9084] mt-2">${L.budgetUsage}: ${pct}%</p>
+            <p class="text-[11px] text-[#9A9084] mt-2">${exps.length} ${state.lang === 'ko' ? '건 영수증 등록됨' : 'receipts logged'}</p>
           </div>
         </div>
 
-        <!-- Simple Note Banner -->
-        <div class="px-4 py-3 rounded-2xl bg-[#F3EFE9] border border-[#E6DFD5] text-xs text-[#5E564D] flex flex-wrap items-center justify-between gap-2">
-          <span>💡 ${L.budgetNote}</span>
-          <button onclick="window.openAddBudgetModal()" class="px-3 py-1.5 rounded-xl bg-[#26221E] hover:bg-[#3B352F] text-white text-xs font-bold transition">${L.addBudget}</button>
-        </div>
-
-        <!-- Clean Budget Table -->
-        <div class="warm-card rounded-2xl overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead class="bg-[#FAF8F5] text-[11px] uppercase font-bold text-[#8C8275] border-b border-[#EAE4DB]">
-                <tr>
-                  <th class="px-5 py-3.5">${L.colItem}</th>
-                  <th class="px-5 py-3.5">${L.colDept}</th>
-                  <th class="px-5 py-3.5 text-right">${L.colPlanned}</th>
-                  <th class="px-5 py-3.5 text-right">${L.colActual}</th>
-                  <th class="px-5 py-3.5 text-center">${L.colStatus}</th>
-                  <th class="px-4 py-3.5"></th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-[#F1ECE4]">
-                ${items.map(b => `
-                  <tr class="hover:bg-[#FAF8F5] transition">
-                    <td class="px-5 py-3.5">
-                      <p class="font-bold text-[#26221E] text-[13px]">${esc(b.title)}</p>
-                      <p class="text-[11px] text-[#8C8275] mt-0.5">${esc(b.source || "")}</p>
-                    </td>
-                    <td class="px-5 py-3.5">
-                      <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${DEPT_STYLES[b.dept] || DEPT_STYLES.all}">${L.deptShort[b.dept] || b.dept}</span>
-                    </td>
-                    <td class="px-5 py-3.5 text-right font-semibold text-[#5E564D] whitespace-nowrap">${money(b.planned)}</td>
-                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                      <button onclick="window.editBudgetActual('${b.id}', ${Number(b.actual || 0)}, '${esc(b.title)}')" class="font-bold text-[#2E6F6F] hover:underline" title="Click to update spent amount">
-                        ${money(b.actual)} ✎
-                      </button>
-                    </td>
-                    <td class="px-5 py-3.5 text-center">
-                      <button onclick="window.cycleBudgetStatus('${b.id}', '${b.status || 'planned'}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${statusBadge(b.status)}">
-                        ${L.statusMap[b.status] || b.status}
-                      </button>
-                    </td>
-                    <td class="px-4 py-3.5 text-right">
-                      <button onclick="window.deleteBudget('${b.id}')" class="text-[#C7BEB2] hover:text-rose-600 text-xs p-1">✕</button>
-                    </td>
-                  </tr>`).join("")}
-              </tbody>
-            </table>
+        <!-- Sub-Tab Switcher & Action Buttons -->
+        <div class="warm-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button onclick="window.setBudgetSubTab('expenses')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${state.budgetSubTab === 'expenses' ? 'bg-[#26221E] text-white' : 'bg-[#F3EFE9] text-[#6A6258] hover:bg-[#E8E2D8]'}">
+              ${L.subTabExpenses} (${exps.length})
+            </button>
+            <button onclick="window.setBudgetSubTab('plan')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${state.budgetSubTab === 'plan' ? 'bg-[#26221E] text-white' : 'bg-[#F3EFE9] text-[#6A6258] hover:bg-[#E8E2D8]'}">
+              ${L.subTabPlan} (${items.length})
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="window.openAddBudgetModal()" class="px-3 py-2 rounded-xl bg-[#F3EFE9] hover:bg-[#E6DFD5] text-[#26221E] text-xs font-bold transition">${L.addBudget}</button>
+            <button onclick="window.openAddExpenseModal()" class="px-3.5 py-2 rounded-xl bg-[#2E6F6F] hover:bg-[#235757] text-white text-xs font-bold shadow-xs transition">${L.addExpense}</button>
           </div>
         </div>
+
+        <p class="text-[11px] text-[#7A7267] px-1">💡 ${L.budgetNote}</p>
+
+        ${state.budgetSubTab === "expenses" ? expensesSection : planSection}
       `;
     }
 
@@ -1512,6 +1628,185 @@
         showToast("멤버가 추가되었습니다.");
       });
     };
+
+    // --- EXPENSE & RECEIPT PHOTO UPLOAD LOGIC ---
+    window.setBudgetSubTab = (tab) => { state.budgetSubTab = tab; renderMain(); };
+
+    window.cycleExpenseStatus = async (id, current) => {
+      const order = ["submitted", "approved", "reimbursed"];
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      await updateDoc(doc(db, "edu_expenses", id), { status: next });
+    };
+
+    window.deleteExpense = async (id) => {
+      if (!confirm(state.lang === "ko" ? "이 지출 내역을 삭제할까요?" : "Delete this expense record?")) return;
+      await deleteDoc(doc(db, "edu_expenses", id));
+      showToast(state.lang === "ko" ? "지출 내역이 삭제되었습니다." : "Expense deleted.");
+    };
+
+    function compressReceiptImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("File read failed"));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Invalid image"));
+          img.onload = () => {
+            const maxW = 1000;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.68));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.viewReceipt = (id) => {
+      const exp = state.expenses.find(e => e.id === id);
+      if (!exp || !exp.receiptData) return;
+      const L = t();
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl border border-[#EAE4DB] max-h-[90vh] flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-[#26221E] truncate">${esc(exp.description)}</h3>
+              <p class="text-[11px] text-[#7A7267]">${esc(exp.date || "")} · ${money(exp.amount)} · ${esc(exp.paidBy || "")}</p>
+            </div>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-[#8C8275] hover:bg-[#F3EFE9]">✕</button>
+          </div>
+          <div class="flex-1 overflow-auto rounded-2xl bg-[#FAF8F5] border border-[#EAE4DB] p-2 flex items-center justify-center">
+            <img src="${exp.receiptData}" alt="Receipt" class="max-h-[60vh] w-auto object-contain rounded-xl" />
+          </div>
+          <div class="mt-4 flex items-center justify-between gap-2">
+            <a href="${exp.receiptData}" download="receipt_${esc(exp.date || '2027')}.jpg" class="px-4 py-2 rounded-xl bg-[#2E6F6F] hover:bg-[#235757] text-white text-xs font-bold transition">⬇ ${L.downloadReceipt}</a>
+            <button onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-[#E6DFD5] text-xs font-bold text-[#6A6258]">Close</button>
+          </div>
+        </div>`;
+      m.classList.remove("hidden");
+    };
+
+    window.openAddExpenseModal = () => {
+      const isKo = state.lang === "ko";
+      const today = new Date().toISOString().slice(0, 10);
+      const defaultDept = state.activeDept === "all" ? "ya" : state.activeDept;
+      let compressedReceipt = "";
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#EAE4DB] max-h-[92vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-[#26221E]">🧾 ${t().addExpense}</h3>
+            <button onclick="window.closeModal()" class="text-[#8C8275] hover:text-[#26221E]">✕</button>
+          </div>
+          <form id="add-exp-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '부서' : 'Department'}</label>
+                <select id="ex-dept" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
+                  <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>${isKo ? '청년부 (YA)' : 'Young Adults'}</option>
+                  <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>${isKo ? '유년부' : 'Junior'}</option>
+                  <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>${isKo ? '아동부' : 'Children'}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '지출 날짜' : 'Date'}</label>
+                <input id="ex-date" type="date" value="${today}" required class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '연결 예산 항목' : 'Budget Category'}</label>
+              <select id="ex-budget" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
+                <option value="">${isKo ? '기타 / 직접 입력' : 'General / Unassigned'}</option>
+                ${state.budget.map(b => `<option value="${b.id}">${esc(b.title)} (${t().deptShort[b.dept] || b.dept})</option>`).join("")}
+              </select>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div class="col-span-2">
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '지출 내역' : 'Description'}</label>
+                <input id="ex-desc" required placeholder="${isKo ? '예: 주일 간식 구매 (Costco)' : 'e.g., Sunday snacks (Costco)'}" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '금액 ($)' : 'Amount ($)'}</label>
+                <input id="ex-amount" type="number" step="0.01" min="0.01" required placeholder="45.50" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm font-bold" />
+              </div>
+            </div>
+
+            <!-- Real-time Receipt Photo Upload -->
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1.5">${isKo ? '📷 영수증 사진 업로드 (카메라 촬영 / 앨범 선택)' : '📷 Receipt Photo (Camera or Gallery)'}</label>
+              <label for="ex-receipt-file" class="cursor-pointer flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-[#D6CFC4] hover:border-[#5D9B9B] bg-[#FAF8F5] transition text-center">
+                <div id="receipt-preview-wrap" class="hidden w-full mb-2">
+                  <img id="receipt-preview-img" src="" class="max-h-40 mx-auto rounded-xl object-contain border border-[#E6DFD5]" />
+                  <p id="receipt-size-info" class="text-[10px] font-semibold text-emerald-700 mt-1"></p>
+                </div>
+                <span id="receipt-upload-prompt" class="text-xs font-bold text-[#2E6F6F]">
+                  ${isKo ? '📸 여기를 눌러 영수증 사진 찍기 / 불러오기' : '📸 Tap to take photo or choose receipt image'}
+                </span>
+                <input id="ex-receipt-file" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2.5 rounded-xl border border-[#E6DFD5] text-xs font-bold text-[#6A6258]">${isKo ? '취소' : 'Cancel'}</button>
+              <button id="ex-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-[#2E6F6F] hover:bg-[#235757] text-white text-xs font-bold shadow-xs transition">${isKo ? '지출 · 영수증 저장' : 'Save Expense'}</button>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+
+      document.getElementById("ex-receipt-file").addEventListener("change", async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        const promptEl = document.getElementById("receipt-upload-prompt");
+        promptEl.textContent = isKo ? "영수증 이미지 최적화 중..." : "Optimizing receipt photo...";
+        try {
+          compressedReceipt = await compressReceiptImage(file);
+          const kb = Math.round((compressedReceipt.length * 3) / 4 / 1024);
+          document.getElementById("receipt-preview-img").src = compressedReceipt;
+          document.getElementById("receipt-preview-wrap").classList.remove("hidden");
+          document.getElementById("receipt-size-info").textContent = isKo ? `✓ 업로드 준비 완료 (${kb} KB)` : `✓ Ready to upload (${kb} KB)`;
+          promptEl.textContent = isKo ? "다른 사진으로 변경하기" : "Tap to change photo";
+        } catch (err) {
+          promptEl.textContent = isKo ? "이미지 처리 실패. 다시 시도해 주세요." : "Image failed. Please try again.";
+        }
+      });
+
+      document.getElementById("add-exp-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("ex-submit-btn");
+        btn.disabled = true;
+        btn.textContent = isKo ? "저장 중..." : "Saving...";
+        const bId = document.getElementById("ex-budget").value;
+        const bObj = state.budget.find(b => b.id === bId);
+        await addDoc(collection(db, "edu_expenses"), {
+          dept: document.getElementById("ex-dept").value,
+          date: document.getElementById("ex-date").value,
+          budgetId: bId,
+          budgetTitle: bObj ? bObj.title : (isKo ? "기타 지출" : "General Expense"),
+          description: document.getElementById("ex-desc").value.trim(),
+          amount: Number(document.getElementById("ex-amount").value || 0),
+          paidBy: state.user?.displayName || state.user?.email || "Member",
+          receiptData: compressedReceipt,
+          status: "submitted",
+          createdAt: Date.now()
+        });
+        state.budgetSubTab = "expenses";
+        window.closeModal();
+        showToast(isKo ? "지출 및 영수증이 실시간 등록되었습니다!" : "Expense & receipt saved!");
+      });
+    };
+
   </script>
 </body>
 </html>
