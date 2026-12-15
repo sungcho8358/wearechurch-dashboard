@@ -183,6 +183,13 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <!-- History / Recovery Center Button (Admin Only) -->
+          <button id="recovery-center-btn" onclick="window.openRecoveryCenterModal()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-200 hover:border-amber-300 shadow-2xs transition" title="수정/삭제 내역 복구">
+            <span>↺</span>
+            <span id="recovery-btn-label">복구 · 기록</span>
+            <span id="recovery-badge-count" class="hidden px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold tabular-nums">0</span>
+          </button>
+
           <!-- Role / Edit Mode Pill -->
           <button id="admin-mode-pill" onclick="window.handleAdminPillClick()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition"></button>
 
@@ -208,8 +215,11 @@
   <!-- MODAL ROOT -->
   <div id="modal-root" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"></div>
 
-  <!-- TOAST -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-xl"></div>
+  <!-- TOAST (With Optional Instant Undo Button) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-2xl flex items-center gap-3 max-w-md border border-slate-700">
+    <span id="toast-msg" class="leading-snug"></span>
+    <button id="toast-undo-btn" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold transition">↩ 실행 취소</button>
+  </div>
 
   <!-- FIREBASE + APPLICATION LOGIC -->
   <script type="module">
@@ -245,10 +255,10 @@
         installApp: "📱 앱 설치",
         roleAdmin: "관리자 · 편집 권한",
         roleEditor: "부서 편집자",
-        roleViewer: "멤버 · 열람 전용",
+        roleViewer: "리더 · 멤버 (협업 편집 가능)",
         adminPillEditOn: "⚙️ 관리자 편집 ON",
         adminPillManage: "권한 관리",
-        viewerPill: "🔒 열람 모드 (편집 제한)",
+        viewerPill: "🤝 협업 모드 (예산·승인 보호)",
         addEvent: "+ 일정 추가",
         addBudget: "+ 예산 추가",
         addExpense: "+ 영수증 · 지출 등록",
@@ -347,7 +357,7 @@
         liveChat: "실시간 팀 채팅",
         sendBtn: "전송",
         chatPlaceholder: "메시지 입력...",
-        onlyAdminToast: "관리자(Sung.cho@kbglobaltrading.com)만 편집·삭제할 수 있습니다."
+        onlyAdminToast: "예산 편성·지출 승인 및 타인 자료 삭제는 관리자(Sung.cho@kbglobaltrading.com) 전용입니다."
       },
       en: {
         brandTitle: "WE ARE CHURCH EDU",
@@ -357,10 +367,10 @@
         installApp: "📱 Install App",
         roleAdmin: "Admin · Full Edit",
         roleEditor: "Co-Editor",
-        roleViewer: "Member · View Only",
+        roleViewer: "Leader · Member (Collab Edit)",
         adminPillEditOn: "⚙️ Admin Edit ON",
         adminPillManage: "Permissions",
-        viewerPill: "🔒 View Only",
+        viewerPill: "🤝 Collab Mode (Budget Protected)",
         addEvent: "+ Add Event",
         addBudget: "+ Add Budget",
         addExpense: "+ Log Receipt",
@@ -586,8 +596,10 @@
       budget: [],
       expenses: [],
       resources: [],
+      history: [],
       posts: [],
       messages: [],
+      autoRestoredYAOnce: false,
       seeded: { events: false, members: false, budget: false, resources: false, posts: false }
     };
 
@@ -601,6 +613,21 @@
       if (!email) return false;
       if (email === PRIMARY_ADMIN_EMAIL) return true;
       return state.coEditors.some(e => (e || "").trim().toLowerCase() === email);
+    }
+    // All signed-in members/leaders can collaborate on Schedules, Resources upload/update, and Member Directory updates
+    function canCollaborate() {
+      return Boolean(state.user);
+    }
+    function canEditSchedule() {
+      return canCollaborate();
+    }
+    function requireMemberAccess() {
+      if (canCollaborate()) return true;
+      showToast(state.lang === "ko" ? "로그인이 필요합니다." : "Please sign in first.");
+      return false;
+    }
+    function requireScheduleAccess() {
+      return requireMemberAccess();
     }
     function requireAdmin() {
       if (canEdit()) return true;
@@ -620,12 +647,26 @@
     function esc(str = "") {
       return String(str).replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
     }
-    function showToast(msg) {
+    function showToast(msg, undoFn = null) {
       const el = document.getElementById("toast");
-      el.textContent = msg;
+      const msgEl = document.getElementById("toast-msg");
+      const undoBtn = document.getElementById("toast-undo-btn");
+      msgEl.textContent = msg;
+      if (typeof undoFn === "function") {
+        undoBtn.textContent = state.lang === "ko" ? "↩ 실행 취소" : "↩ Undo";
+        undoBtn.classList.remove("hidden");
+        undoBtn.onclick = async () => {
+          el.classList.add("hidden");
+          clearTimeout(window.__toastTimer);
+          await undoFn();
+        };
+      } else {
+        undoBtn.classList.add("hidden");
+        undoBtn.onclick = null;
+      }
       el.classList.remove("hidden");
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), undoFn ? 6500 : 2800);
     }
     window.copyText = (val, label) => {
       if (!val) return;
@@ -864,9 +905,35 @@
           await b.commit();
           return;
         }
-        state.budget = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.code || "999").localeCompare(String(b.code || "999")));
+        const loaded = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.code || "999").localeCompare(String(b.code || "999")));
+        state.budget = loaded;
+
+        // One-time automatic recovery of deleted Young Adults (청년부 331–334) official 2027 budget items
+        if (!state.autoRestoredYAOnce && !localStorage.getItem("wac_ya_budget_restored_v1")) {
+          state.autoRestoredYAOnce = true;
+          const existingCodes = new Set(loaded.map(x => String(x.code || "").trim()));
+          const missingYA = SEED_BUDGET.filter(item => item.dept === "ya" && !existingCodes.has(String(item.code)));
+          localStorage.setItem("wac_ya_budget_restored_v1", "done");
+          if (missingYA.length > 0) {
+            const b = writeBatch(db);
+            missingYA.forEach(item => b.set(doc(collection(db, "edu_budget_2027")), item));
+            await b.commit();
+            showToast(state.lang === "ko"
+              ? `청년부 누락 예산 ${missingYA.length}건(합계 $11,600 기준)이 자동 복구되었습니다!`
+              : `Restored ${missingYA.length} missing Young Adults budget item(s)!`);
+            return;
+          }
+        }
+
         renderSidebar();
         renderMain();
+      }));
+
+      // Revision & Deletion History Listener (for 1-click recovery)
+      unsubs.push(onSnapshot(query(collection(db, "edu_history"), orderBy("createdAt", "desc")), (snap) => {
+        state.history = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderHeader();
+        if (document.getElementById("recovery-modal-active")) window.openRecoveryCenterModal();
       }));
 
       unsubs.push(onSnapshot(query(collection(db, "edu_expenses"), orderBy("createdAt", "desc")), (snap) => {
@@ -926,7 +993,7 @@
 
       const roleLabel = isPrimaryAdmin() ? L.roleAdmin : (canEdit() ? L.roleEditor : L.roleViewer);
       document.getElementById("user-role-label").textContent = roleLabel;
-      document.getElementById("role-short-text").textContent = isPrimaryAdmin() ? "Admin" : (canEdit() ? "Editor" : "Viewer");
+      document.getElementById("role-short-text").textContent = isPrimaryAdmin() ? "Admin" : (canEdit() ? "Editor" : "Collab");
     }
 
     onAuthStateChanged(auth, (user) => {
@@ -995,38 +1062,59 @@
       document.getElementById("page-heading").textContent = L.nav[state.activeTab];
       document.getElementById("dept-badge-top").textContent = L.depts[state.activeDept];
 
-      // Admin vs Viewer pill
+      // Recovery Center Button (Visible to Admin / Editors)
+      const recBtn = document.getElementById("recovery-center-btn");
+      const recLbl = document.getElementById("recovery-btn-label");
+      const recBadge = document.getElementById("recovery-badge-count");
+      if (recBtn) {
+        if (canEdit()) {
+          recBtn.classList.remove("hidden");
+          recBtn.classList.add("inline-flex");
+          recLbl.textContent = state.lang === "ko" ? "복구 · 기록" : "Restore";
+          if (state.history.length > 0) {
+            recBadge.textContent = state.history.length > 99 ? "99+" : String(state.history.length);
+            recBadge.classList.remove("hidden");
+          } else {
+            recBadge.classList.add("hidden");
+          }
+        } else {
+          recBtn.classList.add("hidden");
+          recBtn.classList.remove("inline-flex");
+        }
+      }
+
+      // Admin vs Leader Schedule-Edit pill
       const pill = document.getElementById("admin-mode-pill");
       if (canEdit()) {
         pill.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition";
         pill.innerHTML = `<span>${L.adminPillEditOn}</span>${isPrimaryAdmin() ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white">${L.adminPillManage}</span>` : ""}`;
       } else {
-        pill.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-500 border border-slate-200";
+        pill.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 transition";
         pill.innerHTML = `<span>${L.viewerPill}</span>`;
       }
 
       // Quick Add button:
-      // - Expenses/Receipts upload is open to all logged-in church members/teachers so they can submit receipts
-      // - Structural edits (Events, Budget items, Resources, Directory) are shown ONLY when canEdit() is true
+      // - Schedule, Resources upload, Directory add/update, and Receipt submission are open to ALL signed-in members
+      // - Official 2027 Budget allocations & Expense reimbursement approvals remain strictly Admin-only
       const qBtn = document.getElementById("quick-add-btn");
-      if (state.activeTab === "budget") {
+      if (!canCollaborate()) {
+        qBtn.classList.add("hidden");
+      } else if (state.activeTab === "budget") {
         qBtn.classList.remove("hidden");
         qBtn.textContent = L.addExpense;
         qBtn.onclick = () => window.openAddExpenseModal();
-      } else if (state.activeTab === "resources" && canEdit()) {
+      } else if (state.activeTab === "resources") {
         qBtn.classList.remove("hidden");
         qBtn.textContent = L.addResource;
         qBtn.onclick = () => window.openAddResourceModal();
-      } else if (state.activeTab === "directory" && canEdit()) {
+      } else if (state.activeTab === "directory") {
         qBtn.classList.remove("hidden");
         qBtn.textContent = L.addMember;
         qBtn.onclick = () => window.openAddMemberModal();
-      } else if (canEdit()) {
+      } else {
         qBtn.classList.remove("hidden");
         qBtn.textContent = L.addEvent;
         qBtn.onclick = () => window.openAddEventModal();
-      } else {
-        qBtn.classList.add("hidden");
       }
     }
 
@@ -1105,8 +1193,10 @@
       const isKo = state.lang === "ko";
       if (!isPrimaryAdmin()) {
         showToast(canEdit()
-          ? (isKo ? "편집 권한이 활성화된 계정입니다." : "Edit permission is active for your account.")
-          : t().onlyAdminToast);
+          ? (isKo ? "전체 관리자 편집 권한이 활성화된 계정입니다." : "Full edit permission is active for your account.")
+          : (isKo
+              ? "일정 편집 · 자료실 업로드 · 멤버 명단 업데이트 · 영수증 제출이 모두 가능합니다. (예산 편성·승인은 관리자 전용)"
+              : "You can edit schedules, upload resources, update the directory, and log receipts. Budget & approvals are Admin-only."));
         return;
       }
       const m = document.getElementById("modal-root");
@@ -1118,7 +1208,7 @@
           </div>
           <p class="text-xs text-slate-500 leading-relaxed mb-4">
             ${isKo
-              ? '기본 관리자(<b>Sung.cho@kbglobaltrading.com</b>) 외에 일정·예산·자료실을 함께 편집할 부서 담당자 구글 이메일을 추가하거나 해제할 수 있습니다. 그 외 멤버는 안전하게 <b>열람 전용</b>으로 접속됩니다.'
+              ? '기본 관리자(<b>Sung.cho@kbglobaltrading.com</b>) 외에 공식 예산표·지출 승인·복구 센터를 함께 관리할 공동 편집자 이메일을 추가할 수 있습니다. 일반 멤버는 <b>일정 · 자료실 업로드 · 멤버 명단 업데이트 · 소통</b>이 가능하며 공식 예산은 안전하게 보호됩니다.'
               : 'Manage additional Google emails allowed to edit schedules, budget items, and resources. All other members have View-Only access.'}
           </p>
 
@@ -1452,7 +1542,10 @@
                 <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full bg-teal-500"></i>청소년</span>
                 <span class="inline-flex items-center gap-1"><i class="w-1.5 h-1.5 rounded-full bg-indigo-600"></i>청년</span>
               </div>
-              <button onclick="window.setTab('plan')" class="font-bold text-emerald-700 hover:underline">${isKo ? '큰 달력 ›' : 'Full ›'}</button>
+              <div class="flex items-center gap-2.5">
+                <button onclick="window.openAddEventModal(state.selectedCalDate || '')" class="font-bold text-slate-700 hover:text-emerald-700 hover:underline">${isKo ? '+ 일정 등록' : '+ Add'}</button>
+                <button onclick="window.setTab('plan')" class="font-bold text-emerald-700 hover:underline">${isKo ? '큰 달력 ›' : 'Full ›'}</button>
+              </div>
             </div>
           </div>
         </section>
@@ -1551,7 +1644,7 @@
     function renderPlan() {
       const L = t();
       const isKo = state.lang === "ko";
-      const editable = canEdit();
+      const editable = canEditSchedule();
       const allEnriched = enrichedEvents(state.events);
       const evs = state.activeDept === "all" ? allEnriched : allEnriched.filter(e => e.dept === state.activeDept);
 
@@ -1567,6 +1660,9 @@
               <button onclick="window.setDept('${dId}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${state.activeDept === dId ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
                 <span class="w-2 h-2 rounded-full ${DEPT_DOT_COLORS[dId]}"></span>${L.deptShort[dId]}
               </button>`).join("")}
+            <button onclick="window.openAddEventModal(state.selectedCalDate || '')" class="ml-1 px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-2xs transition">
+              ${L.addEvent}
+            </button>
           </div>
         </div>`;
 
@@ -1665,7 +1761,7 @@
 
     function renderEventCard(e) {
       const L = t();
-      const editable = canEdit();
+      const editable = canEditSchedule();
       const dateBadge = state.lang === "ko" ? `${e._month}월 ${e._day}일` : `${MONTHS_EN[e._month - 1]} ${e._day}`;
       return `
         <div class="p-3.5 rounded-2xl border ${e.done ? 'bg-slate-50 border-slate-100 opacity-65' : 'bg-white border-slate-200/80 hover:border-emerald-300'} transition flex items-start gap-3">
@@ -1677,13 +1773,14 @@
                 <span class="w-1.5 h-1.5 rounded-full ${DEPT_DOT_COLORS[e.dept]}"></span>${L.deptShort[e.dept]}
               </span>
               <span class="text-[10px] text-slate-400">${esc(e.category || "")}</span>
+              ${e.updatedBy ? `<span class="text-[10px] text-slate-400">· ${esc(e.updatedBy)}</span>` : ""}
             </div>
             <p class="text-[13px] font-bold ${e.done ? 'line-through text-slate-400' : 'text-slate-900'}">${esc(e.title)}</p>
             ${e.details ? `<p class="text-xs text-slate-500 mt-0.5 leading-relaxed">${esc(e.details)}</p>` : ""}
           </div>
           ${editable ? `
-            <button onclick="window.openEventDetailModal('${e.id}')" class="text-slate-400 hover:text-emerald-700 text-xs p-1">✎</button>
-            <button onclick="window.deleteEvent('${e.id}')" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>
+            <button onclick="window.openEventDetailModal('${e.id}')" title="일정 수정" class="text-slate-400 hover:text-emerald-700 text-xs p-1">✎</button>
+            <button onclick="window.deleteEvent('${e.id}')" title="일정 삭제" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>
           ` : ""}
         </div>`;
     }
@@ -1777,7 +1874,10 @@
                         ${L.statusMap[b.status] || b.status}
                       </button>
                     </td>
-                    ${editable ? `<td class="px-3 py-3.5 text-right"><button onclick="window.deleteBudget('${b.id}')" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button></td>` : ''}
+                    ${editable ? `<td class="px-3 py-3.5 text-right whitespace-nowrap">
+                      <button onclick="window.openEditBudgetModal('${b.id}')" title="수정" class="text-slate-400 hover:text-emerald-700 text-xs p-1">✎</button>
+                      <button onclick="window.deleteBudget('${b.id}')" title="삭제" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>
+                    </td>` : ''}
                   </tr>`;
                 }).join("")}
               </tbody>
@@ -1875,8 +1975,16 @@
             <button onclick="window.setBudgetSubTab('plan')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${state.budgetSubTab === 'plan' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${L.subTabPlan} (${items.length})</button>
             <button onclick="window.setBudgetSubTab('expenses')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${state.budgetSubTab === 'expenses' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${L.subTabExpenses} (${exps.length})</button>
           </div>
-          <div class="flex items-center gap-2">
-            ${editable ? `<button onclick="window.openAddBudgetModal()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">${L.addBudget}</button>` : ""}
+          <div class="flex flex-wrap items-center gap-2">
+            ${editable ? `
+              <button onclick="window.restoreOfficialBudget('ya')" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition">
+                ↺ ${state.lang === 'ko' ? '청년부 기본예산 복구' : 'Restore YA Budget'}
+              </button>
+              <button onclick="window.openRecoveryCenterModal()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition">
+                🕒 ${state.lang === 'ko' ? '수정·삭제 복구함' : 'History'}
+              </button>
+              <button onclick="window.openAddBudgetModal()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">${L.addBudget}</button>
+            ` : ""}
             <button onclick="window.openAddExpenseModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs">${L.addExpense}</button>
           </div>
         </div>
@@ -1892,7 +2000,8 @@
     function renderResources() {
       const L = t();
       const isKo = state.lang === "ko";
-      const editable = canEdit();
+      const isAdmin = canEdit();
+      const canUpload = canCollaborate();
       const q = state.resSearch.trim().toLowerCase();
 
       const items = state.resources.filter(r => {
@@ -1909,7 +2018,12 @@
               <h3 class="text-base font-extrabold text-slate-900">📁 ${L.resTitle}</h3>
               <p class="text-xs text-slate-500 mt-0.5">${L.resSub}</p>
             </div>
-            ${editable ? `<button onclick="window.openAddResourceModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">${L.addResource}</button>` : ""}
+            <div class="flex flex-wrap items-center gap-2">
+              ${isAdmin ? `<button onclick="window.openRecoveryCenterModal('edu_resources')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition">
+                ↺ ${isKo ? '수정·삭제 자료 복구' : 'Restore Resources'}
+              </button>` : ""}
+              ${canUpload ? `<button onclick="window.openAddResourceModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition">${L.addResource}</button>` : ""}
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
@@ -1925,7 +2039,11 @@
 
         ${items.length ? `
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          ${items.map(r => `
+          ${items.map(r => {
+            const isOwner = Boolean(state.user && r.authorUid && r.authorUid === state.user.uid);
+            const canEditRes = isAdmin || (canUpload && !r.builtinForm);
+            const canDelRes = isAdmin || (isOwner && !r.builtinForm);
+            return `
             <div class="kb-card p-5 flex flex-col justify-between hover:border-emerald-300 transition ${r.pinned ? 'ring-1 ring-emerald-500/30' : ''}">
               <div>
                 <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -1934,7 +2052,10 @@
                     <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${DEPT_STYLES[r.dept] || DEPT_STYLES.all}">${r.dept === 'all' ? (isKo ? '공통' : 'Common') : L.deptShort[r.dept]}</span>
                     <span class="text-[11px] font-semibold text-slate-400">${L.resCats[r.category] || r.category}</span>
                   </div>
-                  ${editable ? `<button onclick="window.deleteResource('${r.id}')" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>` : ""}
+                  ${(canEditRes || canDelRes) ? `<div class="flex items-center gap-1">
+                    ${canEditRes ? `<button onclick="window.openEditResourceModal('${r.id}')" title="${isKo ? '자료 수정' : 'Edit'}" class="text-slate-400 hover:text-emerald-700 text-xs p-1">✎</button>` : ""}
+                    ${canDelRes ? `<button onclick="window.deleteResource('${r.id}')" title="${isKo ? '삭제' : 'Delete'}" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>` : ""}
+                  </div>` : ""}
                 </div>
                 <h4 class="text-sm font-extrabold text-slate-900">${esc(r.title)}</h4>
                 ${r.description ? `<p class="text-xs text-slate-500 mt-1 leading-relaxed">${esc(r.description)}</p>` : ""}
@@ -1949,7 +2070,8 @@
                   ${r.linkUrl ? `<a href="${esc(r.linkUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🔗 ${L.resOpenLink} ↗</a>` : ""}
                 </div>
               </div>
-            </div>`).join("")}
+            </div>`;
+          }).join("")}
         </div>` : `<div class="kb-card p-10 text-center text-xs text-slate-400">${L.resEmpty}</div>`}
       `;
     }
@@ -2022,7 +2144,9 @@
     // =========================================================================
     function renderDirectory() {
       const L = t();
-      const editable = canEdit();
+      const isKo = state.lang === "ko";
+      const isAdmin = canEdit();
+      const canUpdateDir = canCollaborate();
       const q = state.memberSearch.trim().toLowerCase();
       const mems = filtered(state.members).filter(m =>
         !q || [m.name, m.role, m.group, m.email].some(v => (v || "").toLowerCase().includes(q))
@@ -2030,11 +2154,12 @@
       return `
         <div class="kb-card p-4 flex flex-wrap items-center justify-between gap-3">
           <input type="text" value="${esc(state.memberSearch)}" oninput="window.setMemberSearch(this.value)" placeholder="${L.searchPlaceholder}" class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button onclick="window.togglePrivacy()" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${state.privacyMode ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}">
               ${state.privacyMode ? L.privacyOn : L.privacyOff}
             </button>
-            ${editable ? `<button onclick="window.openAddMemberModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">${L.addMember}</button>` : ""}
+            ${isAdmin ? `<button onclick="window.openRecoveryCenterModal('edu_members')" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition">↺ ${isKo ? '명단 복구' : 'Restore'}</button>` : ""}
+            ${canUpdateDir ? `<button onclick="window.openAddMemberModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition">${L.addMember}</button>` : ""}
           </div>
         </div>
 
@@ -2048,19 +2173,29 @@
                   <th class="px-5 py-3.5">Email</th>
                   <th class="px-5 py-3.5">Phone</th>
                   <th class="px-5 py-3.5">Address</th>
-                  ${editable ? '<th class="px-3 py-3.5"></th>' : ''}
+                  ${canUpdateDir ? '<th class="px-4 py-3.5 text-right">Edit</th>' : ''}
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${mems.map(m => `
+                ${mems.map(m => {
+                  const isCreator = Boolean(state.user && m.createdByUid && m.createdByUid === state.user.uid);
+                  const canDelMem = isAdmin || isCreator;
+                  return `
                   <tr class="hover:bg-slate-50/80">
-                    <td class="px-5 py-3.5"><p class="font-bold text-slate-900 text-[13px]">${esc(m.name)}</p><span class="text-[11px] text-slate-400">${esc(m.group || "")}</span></td>
+                    <td class="px-5 py-3.5">
+                      <p class="font-bold text-slate-900 text-[13px]">${esc(m.name)}</p>
+                      <span class="text-[11px] text-slate-400">${esc(m.group || "")}${m.updatedBy ? ` · <span class="text-[10px] text-slate-400">${esc(m.updatedBy)}</span>` : ""}</span>
+                    </td>
                     <td class="px-5 py-3.5"><span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ${DEPT_STYLES[m.dept] || DEPT_STYLES.all} mb-1">${L.deptShort[m.dept] || m.dept}</span><p class="text-xs text-slate-500">${esc(m.role || "")}</p></td>
                     <td class="px-5 py-3.5 text-xs text-slate-700">${m.email ? `<button onclick="window.copyText('${esc(m.email)}','Email')" class="hover:text-emerald-700 hover:underline">${maskValue(m.email, 'email')}</button>` : '—'}</td>
                     <td class="px-5 py-3.5 text-xs text-slate-700 whitespace-nowrap tabular-nums">${m.phone ? `<button onclick="window.copyText('${esc(m.phone)}','Phone')" class="hover:text-emerald-700 hover:underline">${maskValue(m.phone, 'phone')}</button>` : '—'}</td>
                     <td class="px-5 py-3.5 text-xs text-slate-400">${maskValue(m.address, 'address')}</td>
-                    ${editable ? `<td class="px-3 py-3.5 text-right"><button onclick="window.deleteMember('${m.id}')" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button></td>` : ''}
-                  </tr>`).join("")}
+                    ${canUpdateDir ? `<td class="px-4 py-3.5 text-right whitespace-nowrap">
+                      <button onclick="window.openEditMemberModal('${m.id}')" title="${isKo ? '정보 수정' : 'Update'}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 text-xs font-bold transition">✎ ${isKo ? '수정' : 'Edit'}</button>
+                      ${canDelMem ? `<button onclick="window.deleteMember('${m.id}')" title="${isKo ? '삭제' : 'Delete'}" class="text-slate-300 hover:text-rose-600 text-xs p-1 ml-1">✕</button>` : ''}
+                    </td>` : ''}
+                  </tr>`;
+                }).join("")}
               </tbody>
             </table>
           </div>
@@ -2185,40 +2320,198 @@
     window.jumpCal = (year, month) => { state.calYear = year; state.calMonth = month; state.selectedCalDate = ""; renderMain(); };
     window.selectCalDate = (dateStr) => { state.selectedCalDate = state.selectedCalDate === dateStr ? "" : dateStr; renderMain(); };
 
-    // Admin-Protected Actions
-    window.toggleEvent = async (id, done) => {
-      if (!requireAdmin()) return renderMain();
-      await updateDoc(doc(db, "edu_events", id), { done });
-    };
-    window.deleteEvent = async (id) => {
+    // --- SNAPSHOT BACKUP & UNDO / RECOVERY ENGINE ---
+    function cleanSnapshot(obj) {
+      if (!obj) return {};
+      const copy = { ...obj };
+      delete copy.id;
+      delete copy._date;
+      delete copy._year;
+      delete copy._month;
+      delete copy._day;
+      return copy;
+    }
+
+    async function recordBackup(colName, docId, actionType, label, beforeObj) {
+      try {
+        const snapData = cleanSnapshot(beforeObj);
+        const ref = await addDoc(collection(db, "edu_history"), {
+          colName,
+          docId,
+          actionType, // 'edit' | 'delete'
+          label: label || "항목",
+          snapshot: snapData,
+          actor: state.user?.displayName || state.user?.email || "Admin",
+          createdAt: Date.now()
+        });
+        return { historyId: ref.id, snapData };
+      } catch (err) {
+        console.error("Backup log error:", err);
+        return null;
+      }
+    }
+
+    window.restoreHistoryItem = async (historyId) => {
       if (!requireAdmin()) return;
-      if (confirm("이 일정을 삭제할까요?")) { await deleteDoc(doc(db, "edu_events", id)); showToast("일정이 삭제되었습니다."); }
+      const h = state.history.find(x => x.id === historyId);
+      if (!h || !h.snapshot) return;
+      await setDoc(doc(db, h.colName, h.docId), h.snapshot);
+      await deleteDoc(doc(db, "edu_history", historyId));
+      showToast(state.lang === "ko" ? `✓ '${h.label}' 이전 상태로 복구되었습니다!` : `✓ Restored '${h.label}'!`);
     };
+
+    window.deleteHistoryLog = async (historyId) => {
+      if (!requireAdmin()) return;
+      await deleteDoc(doc(db, "edu_history", historyId));
+    };
+
+    // Restore Official 2027 Budget Defaults (YA only or All 14 items) without duplicating untouched items
+    window.restoreOfficialBudget = async (scope = "ya") => {
+      if (!requireAdmin()) return;
+      const isKo = state.lang === "ko";
+      const targets = scope === "all" ? SEED_BUDGET : SEED_BUDGET.filter(x => x.dept === scope);
+      const msg = scope === "ya"
+        ? (isKo ? "청년부 공식 예산안(331~334번 · 총 $11,600)을 초기 확정안으로 복구할까요?" : "Restore Young Adults official 2027 budget ($11,600)?")
+        : (isKo ? "교육부 전체 4개 부서 공식 예산안(301~334번 · 총 $28,900)을 모두 복구할까요?" : "Restore all 2027 official budgets ($28,900)?");
+      if (!confirm(msg)) return;
+
+      const batch = writeBatch(db);
+      let restoredCount = 0;
+      for (const seedItem of targets) {
+        const existing = state.budget.find(x => String(x.code || "").trim() === String(seedItem.code));
+        if (!existing) {
+          batch.set(doc(collection(db, "edu_budget_2027")), { ...seedItem });
+          restoredCount++;
+        } else if (
+          Number(existing.planned) !== Number(seedItem.planned) ||
+          existing.title !== seedItem.title ||
+          existing.source !== seedItem.source
+        ) {
+          await recordBackup("edu_budget_2027", existing.id, "edit", `[${existing.code}] ${existing.title}`, existing);
+          batch.set(doc(db, "edu_budget_2027", existing.id), { ...seedItem });
+          restoredCount++;
+        }
+      }
+      await batch.commit();
+      showToast(restoredCount > 0
+        ? (isKo ? `✓ 공식 예산 ${restoredCount}건이 완벽하게 복구되었습니다!` : `✓ Restored ${restoredCount} budget item(s)!`)
+        : (isKo ? "이미 모든 공식 예산 항목이 정상 등록되어 있습니다." : "All official budget items are already intact."));
+    };
+
+    window.restoreDefaultResources = async () => {
+      if (!requireAdmin()) return;
+      const existingForms = new Set(state.resources.map(r => r.builtinForm).filter(Boolean));
+      const missing = SEED_RESOURCES.filter(r => r.builtinForm && !existingForms.has(r.builtinForm));
+      if (!missing.length) {
+        return showToast(state.lang === "ko" ? "기본 공식 양식 4종이 모두 존재합니다." : "All 4 official forms are already present.");
+      }
+      const batch = writeBatch(db);
+      missing.forEach(item => batch.set(doc(collection(db, "edu_resources")), { ...item, createdAt: Date.now() }));
+      await batch.commit();
+      showToast(state.lang === "ko" ? `✓ 기본 공식 양식 ${missing.length}종이 복구되었습니다!` : `✓ Restored ${missing.length} official form(s)!`);
+    };
+
+    // Instant Undo helper for member collaborative edits (Schedule, Resources, Directory) while full History Center stays Admin-only
+    async function undoDirectBackup(colName, bk, docId) {
+      if (!bk || !bk.snapData) return;
+      await setDoc(doc(db, colName, docId), bk.snapData);
+      if (bk.historyId) await deleteDoc(doc(db, "edu_history", bk.historyId));
+      showToast(state.lang === "ko" ? "✓ 방금 변경한 내용을 이전 상태로 되돌렸습니다!" : "✓ Change undone!");
+    }
+    async function undoScheduleBackup(bk, docId) {
+      return undoDirectBackup("edu_events", bk, docId);
+    }
+
+    // Collaborative Schedule Actions (Open to All Signed-In Group Leaders & Members, with Auto-Backup)
+    window.toggleEvent = async (id, done) => {
+      if (!requireScheduleAccess()) return renderMain();
+      const prev = state.events.find(x => x.id === id);
+      let bk = null;
+      if (prev) bk = await recordBackup("edu_events", id, "edit", prev.title, prev);
+      const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
+      await updateDoc(doc(db, "edu_events", id), { done, updatedBy: actorName, updatedAt: Date.now() });
+      if (bk) showToast(done ? "일정 완료 표시됨" : "일정 미완료로 변경됨", () => undoScheduleBackup(bk, id));
+    };
+
+    window.deleteEvent = async (id) => {
+      if (!requireScheduleAccess()) return;
+      const prev = state.events.find(x => x.id === id);
+      if (!prev) return;
+      if (!confirm(`'${prev.title}' 일정을 삭제할까요? (실수로 삭제 시 바로 실행 취소하거나 관리자가 복구할 수 있습니다)`)) return;
+      const bk = await recordBackup("edu_events", id, "delete", prev.title, prev);
+      await deleteDoc(doc(db, "edu_events", id));
+      showToast("일정이 삭제되었습니다.", bk ? () => undoScheduleBackup(bk, id) : null);
+    };
+
     window.cycleBudgetStatus = async (id, current) => {
       if (!requireAdmin()) return;
+      const prev = state.budget.find(x => x.id === id);
+      let bk = null;
+      if (prev) bk = await recordBackup("edu_budget_2027", id, "edit", `[${prev.code || '-'}] ${prev.title}`, prev);
       const order = ["planned", "approved", "paid"];
       await updateDoc(doc(db, "edu_budget_2027", id), { status: order[(order.indexOf(current) + 1) % order.length] });
+      if (bk) showToast("예산 상태가 변경되었습니다.", () => window.restoreHistoryItem(bk.historyId));
     };
+
     window.deleteBudget = async (id) => {
       if (!requireAdmin()) return;
-      if (confirm("이 예산 항목을 삭제할까요?")) { await deleteDoc(doc(db, "edu_budget_2027", id)); showToast("삭제되었습니다."); }
+      const prev = state.budget.find(x => x.id === id);
+      if (!prev) return;
+      if (!confirm(`'[${prev.code || '-'}] ${prev.title}' 예산 항목을 삭제할까요?
+(실수로 삭제해도 상단 [복구 · 기록]에서 즉시 복원됩니다)`)) return;
+      const bk = await recordBackup("edu_budget_2027", id, "delete", `[${prev.code || '-'}] ${prev.title}`, prev);
+      await deleteDoc(doc(db, "edu_budget_2027", id));
+      showToast("예산 항목이 삭제되었습니다.", bk ? () => window.restoreHistoryItem(bk.historyId) : null);
     };
+
     window.cycleExpenseStatus = async (id, current) => {
       if (!requireAdmin()) return;
+      const prev = state.expenses.find(x => x.id === id);
+      let bk = null;
+      if (prev) bk = await recordBackup("edu_expenses", id, "edit", prev.description, prev);
       const order = ["submitted", "approved", "reimbursed"];
       await updateDoc(doc(db, "edu_expenses", id), { status: order[(order.indexOf(current) + 1) % order.length] });
+      if (bk) showToast("지출 상태가 변경되었습니다.", () => window.restoreHistoryItem(bk.historyId));
     };
+
     window.deleteExpense = async (id) => {
       if (!requireAdmin()) return;
-      if (confirm("이 지출 내역을 삭제할까요?")) { await deleteDoc(doc(db, "edu_expenses", id)); showToast("삭제되었습니다."); }
+      const prev = state.expenses.find(x => x.id === id);
+      if (!prev) return;
+      if (!confirm(`'${prev.description}' 지출 내역을 삭제할까요? (복구함에서 복원 가능)`)) return;
+      const bk = await recordBackup("edu_expenses", id, "delete", `${prev.description} (${money(prev.amount)})`, prev);
+      await deleteDoc(doc(db, "edu_expenses", id));
+      showToast("지출 내역이 삭제되었습니다.", bk ? () => window.restoreHistoryItem(bk.historyId) : null);
     };
+
     window.deleteResource = async (id) => {
-      if (!requireAdmin()) return;
-      if (confirm("이 자료를 삭제할까요?")) { await deleteDoc(doc(db, "edu_resources", id)); showToast("자료가 삭제되었습니다."); }
+      if (!requireMemberAccess()) return;
+      const prev = state.resources.find(x => x.id === id);
+      if (!prev) return;
+      const isOwner = Boolean(state.user && prev.authorUid && prev.authorUid === state.user.uid);
+      if (!canEdit() && (!isOwner || prev.builtinForm)) {
+        return showToast(t().onlyAdminToast);
+      }
+      if (!confirm(`'${prev.title}' 자료를 삭제할까요? (실수 시 바로 실행 취소 가능)`)) return;
+      const bk = await recordBackup("edu_resources", id, "delete", prev.title, prev);
+      await deleteDoc(doc(db, "edu_resources", id));
+      showToast("자료가 삭제되었습니다.", bk ? () => undoDirectBackup("edu_resources", bk, id) : null);
     };
+
     window.deleteMember = async (id) => {
-      if (!requireAdmin()) return;
-      if (confirm("이 멤버를 명단에서 삭제할까요?")) { await deleteDoc(doc(db, "edu_members", id)); showToast("삭제되었습니다."); }
+      if (!requireMemberAccess()) return;
+      const prev = state.members.find(x => x.id === id);
+      if (!prev) return;
+      const isCreator = Boolean(state.user && prev.createdByUid && prev.createdByUid === state.user.uid);
+      if (!canEdit() && !isCreator) {
+        return showToast(state.lang === "ko"
+          ? "기존 멤버 명단 삭제는 관리자만 가능합니다. 정보 변경은 [✎ 수정]을 이용해 주세요."
+          : "Only Admin can remove existing members. Use Edit to update info.");
+      }
+      if (!confirm(`'${prev.name}' 멤버를 명단에서 삭제할까요? (실수 시 바로 실행 취소 가능)`)) return;
+      const bk = await recordBackup("edu_members", id, "delete", prev.name, prev);
+      await deleteDoc(doc(db, "edu_members", id));
+      showToast("멤버가 삭제되었습니다.", bk ? () => undoDirectBackup("edu_members", bk, id) : null);
     };
 
     // Collaborative Community Actions (All Signed-In Members)
@@ -2262,7 +2555,10 @@
       const post = state.posts.find(x => x.id === id);
       const isAuthor = state.user && post?.authorUid === state.user.uid;
       if (!canEdit() && !isAuthor) return showToast(t().onlyAdminToast);
-      if (confirm("게시글을 삭제할까요?")) await deleteDoc(doc(db, "edu_posts", id));
+      if (!confirm("게시글을 삭제할까요?")) return;
+      const bk = post ? await recordBackup("edu_posts", id, "delete", post.title, post) : null;
+      await deleteDoc(doc(db, "edu_posts", id));
+      showToast("게시글이 삭제되었습니다.", bk && canEdit() ? () => window.restoreHistoryItem(bk.historyId) : null);
     };
 
     window.sendChat = async (e) => {
@@ -2289,38 +2585,21 @@
     };
 
     window.openEventDetailModal = (id) => {
+      if (!requireScheduleAccess()) return;
       const ev = enrichedEvents(state.events).find(x => x.id === id);
       if (!ev) return;
       const isKo = state.lang === "ko";
-      const editable = canEdit();
-      const L = t();
       const m = document.getElementById("modal-root");
+      const curCat = ev.category || "Worship";
 
-      if (!editable) {
-        // Clean Read-Only View for General Members
-        m.innerHTML = `
-          <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-bold px-2.5 py-1 rounded-full border ${DEPT_STYLES[ev.dept] || DEPT_STYLES.all}">${L.depts[ev.dept] || ev.dept}</span>
-              <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-800">✕</button>
-            </div>
-            <p class="text-xs font-bold text-emerald-700 mb-1">📅 ${ev._date} · ${esc(ev.category || "Event")}</p>
-            <h3 class="text-lg font-extrabold text-slate-900">${esc(ev.title)}</h3>
-            <p class="text-xs text-slate-600 mt-3 leading-relaxed whitespace-pre-line">${esc(ev.details || (isKo ? "등록된 세부 설명이 없습니다." : "No additional details."))}</p>
-            <div class="mt-6 pt-3 border-t border-slate-100 flex items-center justify-between">
-              <span class="text-[11px] text-slate-400">🔒 ${isKo ? '일정 수정은 관리자 전용입니다' : 'Read-only view'}</span>
-              <button onclick="window.closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">${isKo ? '닫기' : 'Close'}</button>
-            </div>
-          </div>`;
-        m.classList.remove("hidden");
-        return;
-      }
-
-      // Full Edit Modal for Sung.cho@kbglobaltrading.com / Co-Editors
+      // Collaborative Schedule Edit Modal (Open to All Signed-In Group Leaders & Members)
       m.innerHTML = `
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-base font-extrabold text-slate-900">🗓️ ${isKo ? '일정 수정 (관리자)' : 'Edit Event (Admin)'}</h3>
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">🗓️ ${isKo ? '일정 상세 · 수정' : 'View & Edit Schedule'}</h3>
+              ${ev.updatedBy ? `<p class="text-[11px] text-slate-400 mt-0.5">${isKo ? '최근 작성/수정:' : 'Updated by:'} ${esc(ev.updatedBy)}</p>` : ""}
+            </div>
             <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-800">✕</button>
           </div>
           <form id="edit-ev-form" class="space-y-3">
@@ -2333,17 +2612,24 @@
               </select>
               <input id="ed-date" type="date" value="${ev._date}" required class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
             </div>
-            <input id="ed-title" required value="${esc(ev.title)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
-            <textarea id="ed-details" rows="3" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">${esc(ev.details || "")}</textarea>
+            <select id="ed-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+              <option value="Worship" ${curCat === 'Worship' ? 'selected' : ''}>Worship / 예배</option>
+              <option value="Fellowship" ${curCat === 'Fellowship' ? 'selected' : ''}>Fellowship / 친교·모임</option>
+              <option value="Retreat" ${curCat === 'Retreat' ? 'selected' : ''}>Retreat &amp; VBS / 수련회</option>
+              <option value="Outreach" ${curCat === 'Outreach' ? 'selected' : ''}>Outreach / 섬김·선교</option>
+              <option value="Admin" ${curCat === 'Admin' ? 'selected' : ''}>Admin / 리더·교사회의</option>
+            </select>
+            <input id="ed-title" required value="${esc(ev.title)}" placeholder="${isKo ? '일정 제목' : 'Event Title'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
+            <textarea id="ed-details" rows="3" placeholder="${isKo ? '장소, 시간, 담당 리더, 준비물 등 소통 메모' : 'Location, time, leader in charge, notes...'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">${esc(ev.details || "")}</textarea>
             <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
               <input id="ed-done" type="checkbox" ${ev.done ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
               <span>${isKo ? '완료된 일정으로 표시' : 'Mark as completed'}</span>
             </label>
             <div class="flex items-center justify-between pt-3 border-t border-slate-100">
-              <button type="button" onclick="window.closeModal(); window.deleteEvent('${ev.id}')" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">${isKo ? '삭제' : 'Delete'}</button>
+              <button type="button" onclick="window.closeModal(); window.deleteEvent('${ev.id}')" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">${isKo ? '일정 삭제' : 'Delete'}</button>
               <div class="flex gap-2">
                 <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">${isKo ? '저장' : 'Save'}</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">${isKo ? '변경 저장' : 'Save'}</button>
               </div>
             </div>
           </form>
@@ -2351,23 +2637,29 @@
       m.classList.remove("hidden");
       document.getElementById("edit-ev-form").addEventListener("submit", async (e) => {
         e.preventDefault();
+        const rawPrev = state.events.find(x => x.id === ev.id);
+        const bk = rawPrev ? await recordBackup("edu_events", ev.id, "edit", rawPrev.title, rawPrev) : null;
         const dVal = document.getElementById("ed-date").value;
+        const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
         await updateDoc(doc(db, "edu_events", ev.id), {
           dept: document.getElementById("ed-dept").value,
           date: dVal,
           year: Number(dVal.slice(0, 4)),
           month: Number(dVal.slice(5, 7)),
+          category: document.getElementById("ed-cat").value,
           title: document.getElementById("ed-title").value.trim(),
           details: document.getElementById("ed-details").value.trim(),
-          done: document.getElementById("ed-done").checked
+          done: document.getElementById("ed-done").checked,
+          updatedBy: actorName,
+          updatedAt: Date.now()
         });
         window.closeModal();
-        showToast("일정이 수정되었습니다.");
+        showToast(isKo ? "일정이 수정되었습니다." : "Schedule updated.", bk ? () => undoScheduleBackup(bk, ev.id) : null);
       });
     };
 
     window.openAddEventModal = (prefillDate = "") => {
-      if (!requireAdmin()) return;
+      if (!requireScheduleAccess()) return;
       const isKo = state.lang === "ko";
       const defaultDept = state.activeDept === "all" ? "ya" : state.activeDept;
       const fallbackDate = `${state.calYear}-${String(state.calMonth).padStart(2, "0")}-01`;
@@ -2392,16 +2684,16 @@
             </div>
             <select id="ev-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
               <option value="Worship">Worship / 예배</option>
-              <option value="Fellowship">Fellowship / 친교</option>
+              <option value="Fellowship">Fellowship / 친교·모임</option>
               <option value="Retreat">Retreat &amp; VBS / 수련회</option>
-              <option value="Outreach">Outreach / 섬김</option>
-              <option value="Admin">Admin / 행정</option>
+              <option value="Outreach">Outreach / 섬김·선교</option>
+              <option value="Admin">Admin / 리더·교사회의</option>
             </select>
-            <input id="ev-title" required placeholder="${isKo ? '일정 제목' : 'Event Title'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
-            <textarea id="ev-details" rows="2" placeholder="${isKo ? '장소, 시간, 담당자 등' : 'Details'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm"></textarea>
+            <input id="ev-title" required placeholder="${isKo ? '일정 제목 (예: 청년부 소그룹 리더 모임)' : 'Event Title'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <textarea id="ev-details" rows="2" placeholder="${isKo ? '장소, 시간, 담당 리더 등 소통 내용' : 'Location, time, leader in charge...'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm"></textarea>
             <div class="flex justify-end gap-2 pt-2">
-              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Save</button>
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">${isKo ? '일정 등록' : 'Save'}</button>
             </div>
           </form>
         </div>`;
@@ -2409,18 +2701,26 @@
       document.getElementById("add-ev-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const dVal = document.getElementById("ev-date").value;
+        const yr = Number(dVal.slice(0, 4));
+        const mo = Number(dVal.slice(5, 7));
+        const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
         await addDoc(collection(db, "edu_events"), {
           dept: document.getElementById("ev-dept").value,
           date: dVal,
-          year: Number(dVal.slice(0, 4)),
-          month: Number(dVal.slice(5, 7)),
+          year: yr,
+          month: mo,
           category: document.getElementById("ev-cat").value,
           title: document.getElementById("ev-title").value.trim(),
           details: document.getElementById("ev-details").value.trim(),
-          done: false
+          done: false,
+          updatedBy: actorName,
+          updatedAt: Date.now()
         });
+        state.calYear = yr;
+        state.calMonth = mo;
+        state.selectedCalDate = dVal;
         window.closeModal();
-        showToast("일정이 등록되었습니다!");
+        showToast(isKo ? "새 일정이 등록되어 전체 리더들과 공유되었습니다!" : "Schedule added and shared with the team!");
       });
     };
 
@@ -2469,7 +2769,7 @@
     };
 
     window.openAddMemberModal = () => {
-      if (!requireAdmin()) return;
+      if (!requireMemberAccess()) return;
       const m = document.getElementById("modal-root");
       m.innerHTML = `
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
@@ -2501,6 +2801,7 @@
       m.classList.remove("hidden");
       document.getElementById("add-mem-form").addEventListener("submit", async (e) => {
         e.preventDefault();
+        const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
         await addDoc(collection(db, "edu_members"), {
           name: document.getElementById("m-name").value.trim(),
           dept: document.getElementById("m-dept").value,
@@ -2508,7 +2809,10 @@
           role: document.getElementById("m-role").value.trim() || "Member",
           email: document.getElementById("m-email").value.trim(),
           phone: document.getElementById("m-phone").value.trim(),
-          address: document.getElementById("m-address").value.trim()
+          address: document.getElementById("m-address").value.trim(),
+          createdByUid: state.user?.uid || "",
+          updatedBy: actorName,
+          updatedAt: Date.now()
         });
         window.closeModal();
         showToast("멤버가 추가되었습니다.");
@@ -2661,8 +2965,9 @@
     }
 
     window.openAddResourceModal = () => {
-      if (!requireAdmin()) return;
+      if (!requireMemberAccess()) return;
       const isKo = state.lang === "ko";
+      const isAdmin = canEdit();
       let attachedData = "", attachedName = "", attachedKb = 0;
 
       const m = document.getElementById("modal-root");
@@ -2695,10 +3000,10 @@
               <input id="res-file-input" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.hwp,.txt,image/*" class="hidden" />
             </label>
             <input id="res-link" type="url" placeholder="또는 구글 드라이브 / 구글 폼 링크 (https://...)" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
-            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+            ${isAdmin ? `<label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
               <input id="res-pinned" type="checkbox" class="w-4 h-4 rounded accent-emerald-600" />
-              <span>공식 양식으로 상단 고정</span>
-            </label>
+              <span>공식 양식으로 상단 고정 (관리자)</span>
+            </label>` : ""}
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
               <button type="submit" class="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Upload</button>
@@ -2727,6 +3032,8 @@
         e.preventDefault();
         const linkUrl = document.getElementById("res-link").value.trim();
         if (!attachedData && !linkUrl) return showToast("파일을 첨부하거나 링크를 입력해 주세요.");
+        const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
+        const pinEl = document.getElementById("res-pinned");
         await addDoc(collection(db, "edu_resources"), {
           dept: document.getElementById("res-dept").value,
           category: document.getElementById("res-cat").value,
@@ -2734,8 +3041,9 @@
           description: document.getElementById("res-desc").value.trim(),
           fileData: attachedData, fileName: attachedName, fileSizeKb: attachedKb,
           linkUrl,
-          pinned: document.getElementById("res-pinned").checked,
-          author: state.user?.displayName || "Admin",
+          pinned: Boolean(isAdmin && pinEl && pinEl.checked),
+          author: actorName,
+          authorUid: state.user?.uid || "",
           createdAt: Date.now()
         });
         window.closeModal();
@@ -2841,6 +3149,300 @@
       </body></html>`);
       win.document.close();
     };
+
+    // --- EDIT BUDGET, EDIT RESOURCE, EDIT MEMBER & RECOVERY CENTER MODALS ---
+    window.openEditBudgetModal = (id) => {
+      if (!requireAdmin()) return;
+      const b = state.budget.find(x => x.id === id);
+      if (!b) return;
+      const isKo = state.lang === "ko";
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-slate-900">✎ ${isKo ? '예산 항목 수정 (이전 값 자동 백업)' : 'Edit Budget Item'}</h3>
+            <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-800">✕</button>
+          </div>
+          <form id="edit-bud-form" class="space-y-3">
+            <select id="eb-dept" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+              <option value="children" ${b.dept === 'children' ? 'selected' : ''}>아동 1부</option>
+              <option value="junior" ${b.dept === 'junior' ? 'selected' : ''}>아동 2부</option>
+              <option value="youth" ${b.dept === 'youth' ? 'selected' : ''}>청소년부</option>
+              <option value="ya" ${b.dept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+            </select>
+            <div class="grid grid-cols-3 gap-3">
+              <input id="eb-code" value="${esc(b.code || '')}" placeholder="코드" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono" />
+              <input id="eb-title" required value="${esc(b.title || '')}" placeholder="항목명" class="col-span-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
+            </div>
+            <input id="eb-source" value="${esc(b.source || '')}" placeholder="비고 / 산출근거" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '2027 편성 예산 ($)' : '2027 Planned Budget ($)'}</label>
+              <input id="eb-planned" type="number" min="0" required value="${Number(b.planned || 0)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-extrabold" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">${isKo ? '변경 저장' : 'Save'}</button>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+      document.getElementById("edit-bud-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const bk = await recordBackup("edu_budget_2027", b.id, "edit", `[${b.code || '-'}] ${b.title}`, b);
+        await updateDoc(doc(db, "edu_budget_2027", b.id), {
+          dept: document.getElementById("eb-dept").value,
+          code: document.getElementById("eb-code").value.trim() || "—",
+          title: document.getElementById("eb-title").value.trim(),
+          source: document.getElementById("eb-source").value.trim(),
+          planned: Number(document.getElementById("eb-planned").value || 0)
+        });
+        window.closeModal();
+        showToast(isKo ? "예산 항목이 수정되었습니다." : "Budget updated.", bk ? () => window.restoreHistoryItem(bk.historyId) : null);
+      });
+    };
+
+    window.openEditResourceModal = (id) => {
+      if (!requireMemberAccess()) return;
+      const r = state.resources.find(x => x.id === id);
+      if (!r) return;
+      const isAdmin = canEdit();
+      if (r.builtinForm && !isAdmin) return showToast(t().onlyAdminToast);
+      const isKo = state.lang === "ko";
+      let replacedData = r.fileData || "";
+      let replacedName = r.fileName || "";
+      let replacedKb = r.fileSizeKb || 0;
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-slate-900">✎ ${isKo ? '자료 · 양식 수정 (이전 버전 자동 백업)' : 'Edit Resource'}</h3>
+            <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-800">✕</button>
+          </div>
+          <form id="edit-res-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <select id="er-dept" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+                <option value="all" ${r.dept === 'all' ? 'selected' : ''}>공통 (All)</option>
+                <option value="children" ${r.dept === 'children' ? 'selected' : ''}>아동 1부</option>
+                <option value="junior" ${r.dept === 'junior' ? 'selected' : ''}>아동 2부</option>
+                <option value="youth" ${r.dept === 'youth' ? 'selected' : ''}>청소년부</option>
+                <option value="ya" ${r.dept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+              </select>
+              <select id="er-cat" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+                <option value="Form" ${r.category === 'Form' ? 'selected' : ''}>📋 교회 공식 폼</option>
+                <option value="Curriculum" ${r.category === 'Curriculum' ? 'selected' : ''}>📚 교재·커리큘럼</option>
+                <option value="Plan" ${r.category === 'Plan' ? 'selected' : ''}>🗂️ 계획서·회의록</option>
+                <option value="Other" ${r.category === 'Other' ? 'selected' : ''}>📎 기타 자료</option>
+              </select>
+            </div>
+            <input id="er-title" required value="${esc(r.title || '')}" placeholder="제목" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
+            <textarea id="er-desc" rows="3" placeholder="설명" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">${esc(r.description || '')}</textarea>
+            ${!r.builtinForm ? `
+              <label for="er-file-input" class="cursor-pointer flex flex-col items-center justify-center p-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 text-center">
+                <span id="er-file-status" class="text-xs font-bold text-emerald-700">${replacedName ? `현재 파일: ${esc(replacedName)} (클릭하여 교체)` : '+ 새 파일 첨부하기'}</span>
+                <input id="er-file-input" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.hwp,.txt,image/*" class="hidden" />
+              </label>
+              <input id="er-link" type="url" value="${esc(r.linkUrl || '')}" placeholder="외부 링크 (https://...)" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            ` : `<p class="text-[11px] text-emerald-700 bg-emerald-50 p-2.5 rounded-xl">📋 내장 인쇄용 공식 양식입니다. 제목·설명·부서·고정 여부를 수정할 수 있습니다.</p>`}
+            ${isAdmin ? `<label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input id="er-pinned" type="checkbox" ${r.pinned ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
+              <span>공식 양식으로 상단 고정 (관리자)</span>
+            </label>` : ""}
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">${isKo ? '수정 저장' : 'Update'}</button>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+
+      const fileInp = document.getElementById("er-file-input");
+      if (fileInp) {
+        fileInp.addEventListener("change", async (ev) => {
+          const file = ev.target.files?.[0];
+          if (!file) return;
+          const st = document.getElementById("er-file-status");
+          try {
+            replacedData = await readResourceFile(file);
+            replacedName = file.name;
+            replacedKb = Math.max(1, Math.round((replacedData.length * 3) / 4 / 1024));
+            st.textContent = `✓ 교체 파일: ${file.name} (${replacedKb} KB)`;
+          } catch (_) {
+            st.textContent = "700KB 이하 파일만 직접 첨부 가능합니다.";
+          }
+        });
+      }
+
+      document.getElementById("edit-res-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const bk = await recordBackup("edu_resources", r.id, "edit", r.title, r);
+        const pinEl = document.getElementById("er-pinned");
+        const patch = {
+          dept: document.getElementById("er-dept").value,
+          category: document.getElementById("er-cat").value,
+          title: document.getElementById("er-title").value.trim(),
+          description: document.getElementById("er-desc").value.trim(),
+          pinned: isAdmin && pinEl ? pinEl.checked : Boolean(r.pinned)
+        };
+        if (!r.builtinForm) {
+          patch.fileData = replacedData;
+          patch.fileName = replacedName;
+          patch.fileSizeKb = replacedKb;
+          patch.linkUrl = document.getElementById("er-link").value.trim();
+        }
+        await updateDoc(doc(db, "edu_resources", r.id), patch);
+        window.closeModal();
+        showToast(isKo ? "자료가 업데이트되었습니다." : "Resource updated.", bk ? () => undoDirectBackup("edu_resources", bk, r.id) : null);
+      });
+    };
+
+    window.openEditMemberModal = (id) => {
+      if (!requireMemberAccess()) return;
+      const mem = state.members.find(x => x.id === id);
+      if (!mem) return;
+      const isKo = state.lang === "ko";
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-slate-900">✎ ${isKo ? '멤버 정보 수정 (이전 값 자동 백업)' : 'Edit Member'}</h3>
+            <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-800">✕</button>
+          </div>
+          <form id="edit-mem-form" class="space-y-3">
+            <input id="em-name" required value="${esc(mem.name || '')}" placeholder="성함" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
+            <div class="grid grid-cols-2 gap-3">
+              <select id="em-dept" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+                <option value="children" ${mem.dept === 'children' ? 'selected' : ''}>아동 1부</option>
+                <option value="junior" ${mem.dept === 'junior' ? 'selected' : ''}>아동 2부</option>
+                <option value="youth" ${mem.dept === 'youth' ? 'selected' : ''}>청소년부</option>
+                <option value="ya" ${mem.dept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+              </select>
+              <input id="em-group" value="${esc(mem.group || '')}" placeholder="구분" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            </div>
+            <input id="em-role" value="${esc(mem.role || '')}" placeholder="역할" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <input id="em-email" type="email" value="${esc(mem.email || '')}" placeholder="이메일" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <input id="em-phone" value="${esc(mem.phone || '')}" placeholder="전화번호" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <input id="em-address" value="${esc(mem.address || '')}" placeholder="주소" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">${isKo ? '저장' : 'Save'}</button>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+      document.getElementById("edit-mem-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const bk = await recordBackup("edu_members", mem.id, "edit", mem.name, mem);
+        const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
+        await updateDoc(doc(db, "edu_members", mem.id), {
+          name: document.getElementById("em-name").value.trim(),
+          dept: document.getElementById("em-dept").value,
+          group: document.getElementById("em-group").value.trim(),
+          role: document.getElementById("em-role").value.trim(),
+          email: document.getElementById("em-email").value.trim(),
+          phone: document.getElementById("em-phone").value.trim(),
+          address: document.getElementById("em-address").value.trim(),
+          updatedBy: actorName,
+          updatedAt: Date.now()
+        });
+        window.closeModal();
+        showToast(isKo ? "멤버 명단이 업데이트되었습니다." : "Member updated.", bk ? () => undoDirectBackup("edu_members", bk, mem.id) : null);
+      });
+    };
+
+    // RECOVERY & VERSION HISTORY CENTER MODAL
+    window.__recFilter = "all";
+    window.setRecFilter = (col) => { window.__recFilter = col; window.openRecoveryCenterModal(col); };
+
+    window.openRecoveryCenterModal = (filterCol = null) => {
+      if (!requireAdmin()) return;
+      if (filterCol) window.__recFilter = filterCol;
+      const curFilter = window.__recFilter || "all";
+      const isKo = state.lang === "ko";
+
+      const colLabels = {
+        all: isKo ? "전체" : "All",
+        edu_budget_2027: isKo ? "💰 예산안" : "Budget",
+        edu_resources: isKo ? "📁 자료실·폼" : "Resources",
+        edu_events: isKo ? "🗓️ 일정" : "Events",
+        edu_expenses: isKo ? "🧾 영수증" : "Receipts",
+        edu_members: isKo ? "👥 명단" : "Directory"
+      };
+
+      const logs = state.history.filter(h => curFilter === "all" || h.colName === curFilter);
+      const fmtTime = (ms) => {
+        if (!ms) return "";
+        const d = new Date(ms);
+        return d.toLocaleString(isKo ? "ko-KR" : "en-CA", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      };
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div id="recovery-modal-active" class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">↺ ${isKo ? '실수 수정 · 삭제 복구 센터 (Time Machine)' : 'Data Recovery & Undo Center'}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">${isKo ? '수정하거나 삭제하기 직전의 원본이 자동 백업됩니다. [복원] 버튼을 누르면 즉시 되돌아갑니다.' : 'Every edit or deletion is backed up automatically. Click Restore to revert anytime.'}</p>
+            </div>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+
+          <!-- Quick Official Preset Restore Strip -->
+          <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 mb-4 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-950">⚡ ${isKo ? '공식 초기 데이터 원클릭 복구' : 'Quick Official Defaults'}</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="window.restoreOfficialBudget('ya')" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold transition">
+                ${isKo ? '청년부 예산 복구 ($11,600)' : 'Restore YA Budget'}
+              </button>
+              <button onclick="window.restoreOfficialBudget('all')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold transition">
+                ${isKo ? '전체 예산안 복구 ($28,900)' : 'Restore All Budgets'}
+              </button>
+              <button onclick="window.restoreDefaultResources()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold transition">
+                ${isKo ? '기본 교회 폼 복구' : 'Restore Official Forms'}
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Pills -->
+          <div class="flex flex-wrap gap-1.5 mb-3">
+            ${Object.keys(colLabels).map(k => `
+              <button onclick="window.setRecFilter('${k}')" class="px-3 py-1 rounded-xl text-xs font-bold transition ${curFilter === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                ${colLabels[k]}
+              </button>`).join("")}
+          </div>
+
+          <!-- Backup History List -->
+          <div class="flex-1 overflow-y-auto scrollbar-thin divide-y divide-slate-100 border-t border-slate-100">
+            ${logs.length ? logs.map(h => {
+              const isDel = h.actionType === "delete";
+              return `
+                <div class="py-3 px-1 flex items-center justify-between gap-3 hover:bg-slate-50 rounded-xl transition">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                      <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isDel ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}">
+                        ${isDel ? (isKo ? '삭제됨' : 'DELETED') : (isKo ? '수정 전 원본' : 'BEFORE EDIT')}
+                      </span>
+                      <span class="text-[11px] font-bold text-slate-500">${colLabels[h.colName] || h.colName}</span>
+                      <span class="text-[11px] text-slate-400">${fmtTime(h.createdAt)} · ${esc(h.actor || '')}</span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${esc(h.label)}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="window.restoreHistoryItem('${h.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">
+                      ↩ ${isKo ? '이 상태로 복원' : 'Restore'}
+                    </button>
+                    <button onclick="window.deleteHistoryLog('${h.id}')" title="기록 지우기" class="p-1.5 text-slate-300 hover:text-rose-600 text-xs">✕</button>
+                  </div>
+                </div>`;
+            }).join("") : `
+              <div class="py-12 text-center">
+                <p class="text-xs font-semibold text-slate-400">${isKo ? '아직 수정하거나 삭제한 기록이 없습니다. 앞으로 수정·삭제하는 모든 내역이 이곳에 자동 보관됩니다.' : 'No edit or deletion history yet. Future changes will appear here automatically.'}</p>
+              </div>`}
+          </div>
+        </div>`;
+      m.classList.remove("hidden");
+    };
+
   </script>
 </body>
 </html>
