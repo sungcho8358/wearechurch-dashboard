@@ -196,7 +196,7 @@
       <main id="main-content" class="flex-1 px-4 sm:px-8 py-6 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6"></main>
 
       <!-- MOBILE BOTTOM APP TAB BAR -->
-      <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6DFD5] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 shadow-[0_-4px_16px_rgba(38,34,30,0.06)]"></nav>
+      <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6DFD5] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-6 gap-0.5 shadow-[0_-4px_16px_rgba(38,34,30,0.06)]"></nav>
     </div>
   </div>
 
@@ -236,6 +236,7 @@
         sync: "실시간 연동",
         addEvent: "+ 일정 추가",
         addBudget: "+ 예산 추가",
+        addResource: "+ 자료 · 폼 올리기",
         greetingPrefix: "안녕하세요, ",
         greetingSuffix: "님 👋",
         welcomeSub: "우리는교회 교육부 통합 대시보드에 오신 것을 환영합니다",
@@ -249,6 +250,7 @@
           home: "홈",
           plan: "연간 계획",
           budget: "예산 관리",
+          resources: "자료실",
           ministries: "예배 · 사역",
           directory: "멤버 명단",
           community: "소통 · 채팅"
@@ -277,9 +279,22 @@
         viewAll: "전체 보기",
         quickAccess: "바로가기",
         qaPlan: "연간 계획",
-        qaBudget: "예산 관리",
-        qaDirectory: "멤버 명단",
+        qaBudget: "예산 · 영수증",
+        qaResources: "부서 자료실",
         qaCommunity: "소통 · 기도",
+        calTitle: "교육부 부서별 통합 캘린더",
+        calSub: "날짜를 클릭해 일정을 확인하거나 새 일정을 바로 등록하세요",
+        calWeekdays: ["일", "월", "화", "수", "목", "금", "토"],
+        calAddOnDate: "+ 이 날짜에 일정 추가",
+        calNoEventsDay: "선택한 날짜에 등록된 일정이 없습니다.",
+        resTitle: "교회 공통 폼 & 부서별 자료실",
+        resSub: "지출결의서, 성전사용신청서, 공과 교재, 계획서 등 파일과 링크를 부서별로 공유하세요",
+        resSearch: "자료명, 설명, 양식 검색...",
+        resCats: { all: "전체 자료", Form: "📋 교회 행정 폼", Curriculum: "📚 교육 · 교재", Plan: "🗂️ 계획서 · 회의록", Other: "📎 기타 자료" },
+        resDownload: "파일 다운로드",
+        resOpenLink: "링크 열기",
+        resPrintForm: "양식 보기 · 인쇄",
+        resEmpty: "조건에 맞는 자료가 없습니다. 우측 상단 버튼으로 새 자료나 폼을 올려보세요!",
         dailyVerse: "2027 핵심 말씀",
         verseText: "\"인자가 온 것은 섬김을 받으려 함이 아니라 도리어 섬기려 하고\"",
         verseRef: "마가복음 10:45 (성공이 아니라 섬김)",
@@ -343,6 +358,7 @@
         sync: "Live Sync",
         addEvent: "+ Add Event",
         addBudget: "+ Add Budget",
+        addResource: "+ Upload File / Form",
         greetingPrefix: "Good Day, ",
         greetingSuffix: " 👋",
         welcomeSub: "Welcome to We Are Church Education Ministry Dashboard",
@@ -356,6 +372,7 @@
           home: "Home",
           plan: "Annual Plan",
           budget: "Budget",
+          resources: "Resources",
           ministries: "Worship & Care",
           directory: "Directory",
           community: "Community"
@@ -385,8 +402,21 @@
         quickAccess: "Quick Access",
         qaPlan: "Annual Plan",
         qaBudget: "Budget",
-        qaDirectory: "Directory",
+        qaResources: "Resources",
         qaCommunity: "Prayer & Chat",
+        calTitle: "Ministry Master Calendar",
+        calSub: "Click any date to view department schedules or add a new event",
+        calWeekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+        calAddOnDate: "+ Add Event on This Date",
+        calNoEventsDay: "No events scheduled on this date.",
+        resTitle: "Church Forms & Department Resource Hub",
+        resSub: "Upload and share official church forms, curriculum, plans, and Drive links across departments",
+        resSearch: "Search forms, files, or descriptions...",
+        resCats: { all: "All Files", Form: "📋 Church Forms", Curriculum: "📚 Curriculum", Plan: "🗂️ Plans & Minutes", Other: "📎 Others" },
+        resDownload: "Download File",
+        resOpenLink: "Open Link",
+        resPrintForm: "Preview & Print",
+        resEmpty: "No resources match your filter. Click '+ Upload File / Form' to share one!",
         dailyVerse: "Church Vision Verse",
         verseText: "\"For even the Son of Man did not come to be served, but to serve.\"",
         verseRef: "Mark 10:45 · Not Success, But Service",
@@ -454,6 +484,65 @@
       junior: "bg-amber-50 text-amber-800 border-amber-200",
       children: "bg-rose-50 text-rose-700 border-rose-200"
     };
+
+    const DEPT_DOT_COLORS = {
+      all: "bg-[#5E564D]",
+      children: "bg-rose-500",
+      junior: "bg-amber-500",
+      youth: "bg-teal-600",
+      ya: "bg-indigo-600"
+    };
+
+    const DEPT_CHIP_COLORS = {
+      all: "bg-[#EFEAE2] text-[#3F372F] border-[#DDD4C7]",
+      children: "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100",
+      junior: "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100",
+      youth: "bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100",
+      ya: "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100"
+    };
+
+    const SEED_RESOURCES = [
+      {
+        dept: "all",
+        category: "Form",
+        pinned: true,
+        title: "우리는교회 지출결의서 양식 (Expense Reimbursement Form)",
+        description: "비품 구매 및 행사 지출 후 영수증을 첨부하여 총무부 확인 서명 → 재정부 제출 시 사용하는 공식 인쇄용 양식입니다.",
+        builtinForm: "expense_voucher",
+        author: "행정 · 재정부",
+        createdAt: Date.now() + 300
+      },
+      {
+        dept: "all",
+        category: "Form",
+        pinned: true,
+        title: "성전 및 교육관 사용 신청서 (Facility & Room Booking Form)",
+        description: "2027년 성전관리부 통합 관리용 양식 — 부서 행사·모임 시 사용 공간, 일시, 냉난방 및 뒷정리 담당자를 기재해 신청합니다.",
+        builtinForm: "facility_booking",
+        author: "성전관리부",
+        createdAt: Date.now() + 200
+      },
+      {
+        dept: "junior",
+        category: "Form",
+        pinned: false,
+        title: "여름성경학교(VBS) · 수련회 학부모 동의서 (Parent Permission Slip)",
+        description: "아동 1부 · 아동 2부 · 청소년부 외부 활동 및 캠프 참가 시 학부모 비상연락처·알레르기·서명을 받는 공식 양식입니다.",
+        builtinForm: "parent_consent",
+        author: "교육부 공통",
+        createdAt: Date.now() + 100
+      },
+      {
+        dept: "ya",
+        category: "Plan",
+        pinned: false,
+        title: "2027 청년부(YA) 연간 사역 계획 및 주일예배 운영안",
+        description: "매주 주일 오후 1:30 YA 예배 순서, 임원단 구성, 격주 액티비티, 소그룹(3~4인) 및 연 2회 수련회 운영 가이드입니다.",
+        builtinForm: "ya_plan_2027",
+        author: "이승언 · 허인애 · 이충혁",
+        createdAt: Date.now()
+      }
+    ];
 
     // --- SEED DATA ---
     const SEED_EVENTS = [
@@ -555,14 +644,20 @@
       privacyMode: true,
       memberSearch: "",
       chatChannel: "all",
+      calYear: 2027,
+      calMonth: 1,
+      selectedCalDate: "",
+      resCategory: "all",
+      resSearch: "",
       budgetSubTab: "plan",
       events: [],
       members: [],
       budget: [],
       expenses: [],
+      resources: [],
       posts: [],
       messages: [],
-      seeded: { events: false, members: false, budget: false, posts: false }
+      seeded: { events: false, members: false, budget: false, resources: false, posts: false }
     };
 
     const t = () => I18N[state.lang] || I18N.ko;
@@ -595,6 +690,53 @@
     }
     function filtered(arr) {
       return state.activeDept === "all" ? arr : arr.filter(x => x.dept === state.activeDept);
+    }
+
+    // Smart date resolver: uses exact YYYY-MM-DD if present, or assigns realistic 2027 dates to month-only legacy events
+    function nthWeekdayOfMonth(year, month, weekday, n) {
+      const first = new Date(year, month - 1, 1);
+      const offset = (weekday - first.getDay() + 7) % 7;
+      const day = 1 + offset + (n - 1) * 7;
+      const daysInMonth = new Date(year, month, 0).getDate();
+      return Math.min(day, daysInMonth);
+    }
+
+    function getEventDateStr(e, seqIdx = 0) {
+      if (e.date && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) return e.date;
+      const yr = Number(e.year || 2027);
+      const mo = Math.min(12, Math.max(1, Number(e.month || 1)));
+      const title = (e.title || "").toLowerCase();
+      let day = 1;
+      if (title.includes("valentine")) day = 14;
+      else if (title.includes("christmas eve") || title.includes("성탄 발표")) day = 24;
+      else if (title.includes("christmas") || title.includes("nativity")) day = 19;
+      else if (title.includes("예배 시작") || title.includes("launch") || title.includes("orientation")) day = nthWeekdayOfMonth(yr, mo, 0, 1);
+      else if (title.includes("어버이날") || title.includes("parents")) day = nthWeekdayOfMonth(yr, mo, 0, 2);
+      else if (title.includes("easter") || title.includes("부활절")) day = mo === 3 ? 28 : nthWeekdayOfMonth(yr, mo, 0, 1);
+      else if (title.includes("kosta")) day = 15;
+      else if (title.includes("vbs") || title.includes("여름성경학교")) day = nthWeekdayOfMonth(yr, mo, 6, 2);
+      else if (title.includes("retreat") || title.includes("수련회")) day = nthWeekdayOfMonth(yr, mo, 5, 3);
+      else if (title.includes("bbq") || title.includes("picnic")) day = nthWeekdayOfMonth(yr, mo, 6, 3);
+      else if (title.includes("talent") || title.includes("달란트") || title.includes("gratitude")) day = nthWeekdayOfMonth(yr, mo, 0, 3);
+      else if (title.includes("biweekly") || title.includes("fun activity")) day = nthWeekdayOfMonth(yr, mo, 6, (seqIdx % 2 === 0) ? 2 : 4);
+      else day = nthWeekdayOfMonth(yr, mo, 0, Math.min(4, (seqIdx % 4) + 1));
+      return `${yr}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+
+    function enrichedEvents(list) {
+      const counters = {};
+      return list.map(e => {
+        const m = Number(e.month || (e.date ? Number(e.date.slice(5, 7)) : 1));
+        counters[m] = (counters[m] || 0) + 1;
+        const dateStr = getEventDateStr(e, counters[m] - 1);
+        return {
+          ...e,
+          _date: dateStr,
+          _year: Number(dateStr.slice(0, 4)),
+          _month: Number(dateStr.slice(5, 7)),
+          _day: Number(dateStr.slice(8, 10))
+        };
+      }).sort((a, b) => a._date.localeCompare(b._date));
     }
 
     // --- LANGUAGE SWITCHING ---
@@ -697,6 +839,20 @@
         renderMain();
       }));
 
+      unsubs.push(onSnapshot(collection(db, "edu_resources"), async (snap) => {
+        if (snap.empty && !state.seeded.resources) {
+          state.seeded.resources = true;
+          const b = writeBatch(db);
+          SEED_RESOURCES.forEach(item => b.set(doc(collection(db, "edu_resources")), item));
+          await b.commit();
+          return;
+        }
+        state.resources = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((b.createdAt || 0) - (a.createdAt || 0)));
+        renderMain();
+      }));
+
       unsubs.push(onSnapshot(query(collection(db, "edu_posts"), orderBy("createdAt", "desc")), async (snap) => {
         if (snap.empty && !state.seeded.posts) {
           state.seeded.posts = true;
@@ -749,6 +905,7 @@
       { id: "home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
       { id: "plan", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" },
       { id: "budget", icon: "M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" },
+      { id: "resources", icon: "M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" },
       { id: "ministries", icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
       { id: "directory", icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" },
       { id: "community", icon: "M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" }
@@ -786,6 +943,9 @@
       if (state.activeTab === "budget") {
         qBtn.textContent = L.addExpense;
         qBtn.onclick = () => window.openAddExpenseModal();
+      } else if (state.activeTab === "resources") {
+        qBtn.textContent = L.addResource;
+        qBtn.onclick = () => window.openAddResourceModal();
       } else {
         qBtn.textContent = L.addEvent;
         qBtn.onclick = () => window.openAddEventModal();
@@ -818,6 +978,7 @@
       { id: "home", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
       { id: "plan", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" },
       { id: "budget", icon: "M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" },
+      { id: "resources", icon: "M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" },
       { id: "directory", icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" },
       { id: "community", icon: "M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" }
     ];
@@ -873,6 +1034,7 @@
       if (state.activeTab === "home") el.innerHTML = renderHome();
       else if (state.activeTab === "plan") el.innerHTML = renderPlan();
       else if (state.activeTab === "budget") el.innerHTML = renderBudget();
+      else if (state.activeTab === "resources") el.innerHTML = renderResources();
       else if (state.activeTab === "ministries") el.innerHTML = renderMinistries();
       else if (state.activeTab === "directory") el.innerHTML = renderDirectory();
       else if (state.activeTab === "community") {
@@ -882,72 +1044,195 @@
       }
     }
 
-    // --- 1. HOME (FaithLife-Inspired Clean Hero + 3-Column Grid) ---
+    // --- 1. HOME (Interactive Department Master Calendar + 3-Column Summary Grid) ---
     function renderHome() {
       const L = t();
-      const evs = filtered(state.events);
-      const upcoming = evs.filter(e => !e.done).slice(0, 4);
-      const bud = filtered(state.budget);
-      const exps = filtered(state.expenses);
-      const totalPlanned = bud.reduce((s, b) => s + Number(b.planned || 0), 0);
-      const totalActual = exps.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const isKo = state.lang === "ko";
+      const allEnriched = enrichedEvents(state.events);
+      const evs = state.activeDept === "all" ? allEnriched : allEnriched.filter(e => e.dept === state.activeDept);
+
+      const yr = state.calYear;
+      const mo = state.calMonth;
+      const firstDayIdx = new Date(yr, mo - 1, 1).getDay();
+      const daysInMonth = new Date(yr, mo, 0).getDate();
+
+      // Group filtered events in current calendar month by day
+      const monthEvents = evs.filter(e => e._year === yr && e._month === mo);
+      const byDay = {};
+      monthEvents.forEach(e => {
+        if (!byDay[e._day]) byDay[e._day] = [];
+        byDay[e._day].push(e);
+      });
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      // Build calendar day cells
+      const cells = [];
+      for (let i = 0; i < firstDayIdx; i++) {
+        cells.push(`<div class="min-h-[76px] sm:min-h-[104px] bg-[#FAF8F5]/60 border-b border-r border-[#EFE9E0]"></div>`);
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${yr}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const dayOfWeek = (firstDayIdx + d - 1) % 7;
+        const dEvs = byDay[d] || [];
+        const isSelected = state.selectedCalDate === dateStr;
+        const isToday = todayStr === dateStr;
+        const numColor = isToday
+          ? "bg-[#2E6F6F] text-white w-6 h-6 rounded-full flex items-center justify-center"
+          : dayOfWeek === 0
+          ? "text-rose-600"
+          : dayOfWeek === 6
+          ? "text-indigo-600"
+          : "text-[#3B352F]";
+
+        cells.push(`
+          <div onclick="window.selectCalDate('${dateStr}')" class="group cursor-pointer min-h-[76px] sm:min-h-[104px] p-1.5 sm:p-2 border-b border-r border-[#EFE9E0] transition flex flex-col ${isSelected ? 'bg-[#F3EFE8] ring-2 ring-inset ring-[#5D9B9B]' : 'bg-white hover:bg-[#FAF8F5]'}">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-extrabold ${numColor}">${d}</span>
+              <button onclick="event.stopPropagation(); window.openAddEventModal('${dateStr}')" title="${isKo ? '일정 추가' : 'Add event'}" class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-md bg-[#EFEAE2] hover:bg-[#26221E] hover:text-white text-[#6A6258] text-xs font-bold flex items-center justify-center transition">+</button>
+            </div>
+            <!-- Desktop / Tablet Event Chips -->
+            <div class="hidden sm:flex flex-col gap-1 overflow-hidden">
+              ${dEvs.slice(0, 3).map(ev => `
+                <button onclick="event.stopPropagation(); window.openEventDetailModal('${ev.id}')" class="w-full text-left px-1.5 py-0.5 rounded-md border text-[10px] font-bold truncate flex items-center gap-1 transition ${ev.done ? 'opacity-50 line-through' : ''} ${DEPT_CHIP_COLORS[ev.dept] || DEPT_CHIP_COLORS.all}">
+                  <span class="w-1.5 h-1.5 rounded-full shrink-0 ${DEPT_DOT_COLORS[ev.dept] || DEPT_DOT_COLORS.all}"></span>
+                  <span class="truncate">${esc(ev.title)}</span>
+                </button>`).join("")}
+              ${dEvs.length > 3 ? `<span class="text-[10px] font-bold text-[#8C8275] pl-1">+${dEvs.length - 3} more</span>` : ""}
+            </div>
+            <!-- Mobile Compact Dots + First Title -->
+            <div class="flex sm:hidden flex-col gap-0.5 mt-auto">
+              <div class="flex flex-wrap gap-1">
+                ${dEvs.map(ev => `<span class="w-2 h-2 rounded-full ${DEPT_DOT_COLORS[ev.dept] || DEPT_DOT_COLORS.all}"></span>`).join("")}
+              </div>
+              ${dEvs[0] ? `<span class="text-[9px] font-bold text-[#4A433B] truncate leading-tight">${esc(dEvs[0].title)}</span>` : ""}
+            </div>
+          </div>`);
+      }
+      const trailing = (7 - (cells.length % 7)) % 7;
+      for (let i = 0; i < trailing; i++) {
+        cells.push(`<div class="min-h-[76px] sm:min-h-[104px] bg-[#FAF8F5]/60 border-b border-r border-[#EFE9E0]"></div>`);
+      }
+
+      // Selected date detail drawer (if a date is clicked)
+      const selectedEvs = state.selectedCalDate ? evs.filter(e => e._date === state.selectedCalDate) : [];
+      const selectedDrawer = state.selectedCalDate ? `
+        <div class="px-5 py-4 bg-[#FAF8F5] border-t border-[#EAE4DB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1.5 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-[#2E6F6F]">📅 ${state.selectedCalDate}</span>
+              <span class="text-[11px] font-semibold text-[#8C8275]">(${selectedEvs.length} ${L.eventsLabel})</span>
+            </div>
+            ${selectedEvs.length ? `<div class="flex flex-wrap gap-2 pt-1">
+              ${selectedEvs.map(ev => `
+                <button onclick="window.openEventDetailModal('${ev.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-2xs transition ${DEPT_CHIP_COLORS[ev.dept] || DEPT_CHIP_COLORS.all}">
+                  <span class="w-2 h-2 rounded-full ${DEPT_DOT_COLORS[ev.dept] || DEPT_DOT_COLORS.all}"></span>
+                  <span>[${L.deptShort[ev.dept] || ev.dept}] ${esc(ev.title)}</span>
+                </button>`).join("")}
+            </div>` : `<p class="text-xs text-[#8C8275]">${L.calNoEventsDay}</p>`}
+          </div>
+          <button onclick="window.openAddEventModal('${state.selectedCalDate}')" class="shrink-0 px-3.5 py-2 rounded-xl bg-[#26221E] hover:bg-[#3B352F] text-white text-xs font-bold transition">
+            ${L.calAddOnDate}
+          </button>
+        </div>` : "";
+
+      const upcoming = monthEvents.filter(e => !e.done).length
+        ? monthEvents.filter(e => !e.done).slice(0, 5)
+        : evs.filter(e => !e.done).slice(0, 5);
 
       return `
-        <!-- Hero Banner (Like Reference Image) -->
-        <section class="hero-bg rounded-3xl p-6 sm:p-9 text-white relative overflow-hidden shadow-md">
-          <!-- Subtle Sunrise Cross Silhouette -->
-          <svg class="hidden sm:block absolute right-8 bottom-0 h-56 w-56 text-amber-100/15 pointer-events-none" viewBox="0 0 200 200" fill="currentColor">
-            <rect x="94" y="28" width="12" height="150" rx="3"/>
-            <rect x="52" y="66" width="96" height="12" rx="3"/>
-          </svg>
-          <div class="relative z-10 max-w-xl">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-[11px] font-bold tracking-wider uppercase text-[#CBEBEB] mb-4">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${L.heroBadge}
-            </span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">${L.heroTitle}</h2>
-            <p class="text-sm text-stone-200/90 mt-2.5 leading-relaxed">${L.heroDesc}</p>
-            <div class="mt-6 flex flex-wrap items-center gap-3">
-              <button onclick="window.setTab('plan')" class="px-5 py-2.5 rounded-xl bg-white hover:bg-stone-100 text-[#26221E] text-xs sm:text-sm font-bold shadow-sm transition">
-                ${L.heroCta1}
-              </button>
-              <button onclick="window.setTab('budget')" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold border border-white/20 backdrop-blur transition">
-                ${L.heroCta2} (${money(totalActual)} / ${money(totalPlanned)})
-              </button>
+        <!-- MAIN MASTER CALENDAR (Replaces Hero Photo) -->
+        <section class="warm-card rounded-3xl overflow-hidden">
+          <!-- Calendar Top Controls & Department Color Legend -->
+          <div class="p-5 sm:p-6 border-b border-[#EAE4DB] bg-white space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-[#26221E] flex items-center gap-2">
+                  <span>🗓️ ${L.calTitle}</span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F3EFE9] text-[#4B8585] border border-[#E6DFD5]">${monthEvents.length} ${L.eventsLabel}</span>
+                </h2>
+                <p class="text-xs text-[#7A7267] mt-0.5">${L.calSub}</p>
+              </div>
+
+              <!-- Month Prev / Title / Next -->
+              <div class="flex items-center gap-2">
+                <button onclick="window.shiftCalMonth(-1)" class="w-8 h-8 rounded-xl bg-[#F3EFE9] hover:bg-[#E5DEC9] text-[#26221E] font-bold flex items-center justify-center transition">◀</button>
+                <div class="px-3.5 py-1.5 rounded-xl bg-[#26221E] text-white text-xs sm:text-sm font-extrabold min-w-[126px] text-center">
+                  ${isKo ? `${yr}년 ${mo}월` : `${MONTHS_EN[mo - 1]} ${yr}`}
+                </div>
+                <button onclick="window.shiftCalMonth(1)" class="w-8 h-8 rounded-xl bg-[#F3EFE9] hover:bg-[#E5DEC9] text-[#26221E] font-bold flex items-center justify-center transition">▶</button>
+                <button onclick="window.jumpCal(2027, 1)" class="px-2.5 py-1.5 rounded-xl border border-[#E3DCD1] hover:bg-[#FAF8F5] text-[11px] font-bold text-[#5E564D] transition">2027.01</button>
+              </div>
+            </div>
+
+            <!-- Quick 1~12 Month Selector + Department Color Filter Legend -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div class="flex items-center gap-1 overflow-x-auto scrollbar-thin pb-1 sm:pb-0">
+                ${Array.from({length: 12}, (_, i) => i + 1).map(m => `
+                  <button onclick="window.jumpCal(2027, ${m})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${yr === 2027 && mo === m ? 'bg-[#2E6F6F] text-white shadow-2xs' : 'bg-[#FAF8F5] hover:bg-[#EFE9DF] text-[#6A6258] border border-[#ECE5DB]'}">
+                    ${monthLabel(m)}
+                  </button>`).join("")}
+              </div>
+
+              <!-- Department Color Marking Filter Pills -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${["all", "children", "junior", "youth", "ya"].map(dId => {
+                  const active = state.activeDept === dId;
+                  return `
+                    <button onclick="window.setDept('${dId}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${active ? 'bg-[#26221E] text-white border-[#26221E]' : 'bg-white hover:bg-[#FAF8F5] text-[#4A433B] border-[#E3DCD1]'}">
+                      <span class="w-2 h-2 rounded-full ${DEPT_DOT_COLORS[dId]}"></span>
+                      <span>${L.deptShort[dId]}</span>
+                    </button>`;
+                }).join("")}
+              </div>
             </div>
           </div>
-          <div class="hidden md:flex items-center gap-2 absolute right-7 bottom-6 bg-black/30 backdrop-blur px-3.5 py-2 rounded-full border border-white/15 text-xs font-semibold">
-            <span class="w-2 h-2 rounded-full bg-[#8CC5C5]"></span>
-            <span>${state.members.length} ${L.membersJoined} · ${evs.length} ${L.eventsLabel}</span>
+
+          <!-- Weekday Header -->
+          <div class="grid grid-cols-7 bg-[#FAF8F5] border-b border-[#EAE4DB] text-center">
+            ${L.calWeekdays.map((wd, idx) => `
+              <div class="py-2 text-[11px] font-extrabold uppercase tracking-wider ${idx === 0 ? 'text-rose-600' : idx === 6 ? 'text-indigo-600' : 'text-[#7A7267]'}">${wd}</div>
+            `).join("")}
           </div>
+
+          <!-- Calendar Dates Grid -->
+          <div class="grid grid-cols-7 border-l border-[#EFE9E0]">
+            ${cells.join("")}
+          </div>
+
+          ${selectedDrawer}
         </section>
 
-        <!-- 3-Column Clean Grid (Upcoming Events | Quick Access | Vision Verse) -->
+        <!-- 3-Column Clean Grid (This Month's Events | Quick Access incl. Resources | Vision Verse & Dept Summary) -->
         <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <!-- Col 1: Upcoming Events -->
+          <!-- Col 1: Upcoming / This Month Events -->
           <div class="warm-card rounded-2xl p-5 flex flex-col">
             <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm font-extrabold text-[#26221E]">${L.upcomingEvents}</h3>
+              <h3 class="text-sm font-extrabold text-[#26221E]">${isKo ? `${mo}월 주요 일정` : `${MONTHS_EN[mo - 1]} Schedule`}</h3>
               <button onclick="window.setTab('plan')" class="text-xs font-semibold text-[#4B8585] hover:underline">${L.viewAll}</button>
             </div>
-            <div class="space-y-3 flex-1">
+            <div class="space-y-2.5 flex-1">
               ${upcoming.map(e => `
-                <div onclick="window.setTab('plan')" class="cursor-pointer flex items-center gap-3.5 p-2.5 rounded-xl hover:bg-[#FAF8F5] transition">
+                <div onclick="window.openEventDetailModal('${e.id}')" class="cursor-pointer flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#FAF8F5] transition">
                   <div class="shrink-0 w-12 h-12 rounded-xl bg-[#F3EFE9] border border-[#E6DFD5] flex flex-col items-center justify-center">
-                    <span class="text-[11px] font-extrabold text-[#2E6F6F] uppercase">${monthLabel(e.month)}</span>
-                    <span class="text-[10px] font-semibold text-[#8C8275]">2027</span>
+                    <span class="text-[10px] font-bold text-[#8C8275] uppercase">${monthLabel(e._month)}</span>
+                    <span class="text-sm font-extrabold text-[#2E6F6F] leading-none mt-0.5">${e._day}</span>
                   </div>
                   <div class="min-w-0 flex-1">
                     <p class="text-[13px] font-bold text-[#26221E] truncate">${esc(e.title)}</p>
                     <div class="flex items-center gap-1.5 mt-1">
-                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">${L.deptShort[e.dept] || e.dept}</span>
+                      <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">
+                        <span class="w-1.5 h-1.5 rounded-full ${DEPT_DOT_COLORS[e.dept] || DEPT_DOT_COLORS.all}"></span>
+                        ${L.deptShort[e.dept] || e.dept}
+                      </span>
                       <span class="text-[11px] text-[#8C8275] truncate">${esc(e.category || "")}</span>
                     </div>
                   </div>
-                </div>`).join("") || `<p class="text-xs text-[#9A9084] py-8 text-center">No upcoming events.</p>`}
+                </div>`).join("") || `<p class="text-xs text-[#9A9084] py-8 text-center">${L.calNoEventsDay}</p>`}
             </div>
           </div>
 
-          <!-- Col 2: Quick Access (2x2 Icon Tiles like Reference) -->
+          <!-- Col 2: Quick Access (Plan, Budget, Resources, Community) -->
           <div class="warm-card rounded-2xl p-5 flex flex-col">
             <h3 class="text-sm font-extrabold text-[#26221E] mb-4">${L.quickAccess}</h3>
             <div class="grid grid-cols-2 gap-3 flex-1">
@@ -963,11 +1248,11 @@
                 </div>
                 <span class="text-xs font-bold text-[#26221E]">${L.qaBudget}</span>
               </button>
-              <button onclick="window.setTab('directory')" class="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl bg-[#FAF8F5] hover:bg-[#F2ECE3] border border-[#ECE5DB] transition">
+              <button onclick="window.setTab('resources')" class="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl bg-[#FAF8F5] hover:bg-[#F2ECE3] border border-[#ECE5DB] transition">
                 <div class="w-10 h-10 rounded-xl bg-white shadow-2xs flex items-center justify-center text-indigo-700">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
                 </div>
-                <span class="text-xs font-bold text-[#26221E]">${L.qaDirectory}</span>
+                <span class="text-xs font-bold text-[#26221E]">${L.qaResources}</span>
               </button>
               <button onclick="window.setTab('community')" class="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl bg-[#FAF8F5] hover:bg-[#F2ECE3] border border-[#ECE5DB] transition">
                 <div class="w-10 h-10 rounded-xl bg-white shadow-2xs flex items-center justify-center text-rose-700">
@@ -978,7 +1263,7 @@
             </div>
           </div>
 
-          <!-- Col 3: Daily Verse & 3-Dept Mini Status -->
+          <!-- Col 3: Daily Verse & 4-Dept Status -->
           <div class="warm-card rounded-2xl p-5 flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-3">
@@ -999,7 +1284,10 @@
                   const dDone = dEvs.filter(e => e.done).length;
                   return `
                     <button onclick="window.setDept('${id}')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#F1EAE0] text-xs transition">
-                      <span class="font-bold text-[#26221E]">${L.depts[id]}</span>
+                      <span class="font-bold text-[#26221E] flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full ${DEPT_DOT_COLORS[id]}"></span>
+                        ${L.depts[id]}
+                      </span>
                       <span class="text-[11px] font-semibold text-[#7A7267]">${dEvs.length} ${L.eventsLabel} (${dDone} ${L.doneLabel})</span>
                     </button>`;
                 }).join("")}
@@ -1013,7 +1301,8 @@
     // --- 2. ANNUAL PLAN ---
     function renderPlan() {
       const L = t();
-      const evs = filtered(state.events);
+      const allEnriched = enrichedEvents(state.events);
+      const evs = state.activeDept === "all" ? allEnriched : allEnriched.filter(e => e.dept === state.activeDept);
       const quarters = [
         { name: state.lang === "ko" ? "1분기 (1–3월) · 새해 출범 & 겨울 수련회" : "Q1 (Jan–Mar) · Launch & Winter Retreat", months: [1,2,3] },
         { name: state.lang === "ko" ? "2분기 (4–6월) · 부활절 & 가정의 달" : "Q2 (Apr–Jun) · Easter & Family Season", months: [4,5,6] },
@@ -1066,18 +1355,26 @@
 
     function renderEventCard(e) {
       const L = t();
+      const dateStr = e._date || getEventDateStr(e, 0);
+      const dayNum = Number(dateStr.slice(8, 10));
+      const moNum = Number(dateStr.slice(5, 7));
+      const dateBadge = state.lang === "ko" ? `${moNum}월 ${dayNum}일` : `${MONTHS_EN[moNum - 1]} ${dayNum}`;
       return `
         <div class="p-3.5 rounded-xl border ${e.done ? 'bg-[#FAF8F5] border-[#ECE6DC] opacity-70' : 'bg-white border-[#EAE4DB] hover:border-[#8CC5C5]'} transition flex items-start gap-3">
           <input type="checkbox" ${e.done ? "checked" : ""} onchange="window.toggleEvent('${e.id}', ${!e.done})" class="mt-1 w-4 h-4 rounded accent-[#2E6F6F] cursor-pointer" />
-          <div class="min-w-0 flex-1">
+          <div onclick="window.openEventDetailModal('${e.id}')" class="min-w-0 flex-1 cursor-pointer">
             <div class="flex flex-wrap items-center gap-1.5 mb-1">
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#4A433B]">${monthLabel(e.month)}</span>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">${L.deptShort[e.dept] || e.dept}</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#4A433B]">${dateBadge}</span>
+              <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">
+                <span class="w-1.5 h-1.5 rounded-full ${DEPT_DOT_COLORS[e.dept] || DEPT_DOT_COLORS.all}"></span>
+                ${L.deptShort[e.dept] || e.dept}
+              </span>
               <span class="text-[10px] text-[#9A9084]">${esc(e.category || "")}</span>
             </div>
             <p class="text-[13px] font-bold ${e.done ? 'line-through text-[#9A9084]' : 'text-[#26221E]'}">${esc(e.title)}</p>
             ${e.details ? `<p class="text-xs text-[#7A7267] mt-1 leading-relaxed">${esc(e.details)}</p>` : ""}
           </div>
+          <button onclick="window.openEventDetailModal('${e.id}')" title="Edit date/details" class="text-[#9A9084] hover:text-[#2E6F6F] text-xs p-1">✎</button>
           <button onclick="window.deleteEvent('${e.id}')" class="text-[#C7BEB2] hover:text-rose-600 text-xs p-1">✕</button>
         </div>`;
     }
@@ -1287,6 +1584,123 @@
         <p class="text-[11px] text-[#7A7267] px-1">💡 ${L.budgetNote}</p>
 
         ${state.budgetSubTab === "expenses" ? expensesSection : planSection}
+      `;
+    }
+
+    // --- 3B. DEPARTMENT RESOURCE LIBRARY & CHURCH FORMS ---
+    function renderResources() {
+      const L = t();
+      const isKo = state.lang === "ko";
+      const q = state.resSearch.trim().toLowerCase();
+
+      const items = state.resources.filter(r => {
+        const deptOk = state.activeDept === "all" || r.dept === state.activeDept || r.dept === "all";
+        const catOk = state.resCategory === "all" || r.category === state.resCategory;
+        const qOk = !q || [r.title, r.description, r.fileName, r.author].some(v => (v || "").toLowerCase().includes(q));
+        return deptOk && catOk && qOk;
+      });
+
+      const catIcon = (cat, hasFile, hasForm) => {
+        if (hasForm) return "📋";
+        if (cat === "Form") return "📝";
+        if (cat === "Curriculum") return "📚";
+        if (cat === "Plan") return "🗂️";
+        if (hasFile) return "📄";
+        return "🔗";
+      };
+
+      return `
+        <!-- Header & Department Tabs -->
+        <div class="warm-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-[#26221E]">📁 ${L.resTitle}</h3>
+              <p class="text-xs text-[#7A7267] mt-0.5">${L.resSub}</p>
+            </div>
+            <button onclick="window.openAddResourceModal()" class="px-4 py-2.5 rounded-xl bg-[#2E6F6F] hover:bg-[#235757] text-white text-xs font-bold shadow-xs transition">
+              ${L.addResource}
+            </button>
+          </div>
+
+          <!-- Department Pills -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            ${["all", "children", "junior", "youth", "ya"].map(dId => {
+              const active = state.activeDept === dId;
+              const label = dId === "all" ? (isKo ? "전체 · 공통 양식" : "All & Common Forms") : L.depts[dId];
+              return `
+                <button onclick="window.setDept('${dId}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-[#26221E] text-white border-[#26221E]' : 'bg-[#FAF8F5] hover:bg-[#EFE9DF] text-[#4A433B] border-[#E6DFD5]'}">
+                  <span class="w-2 h-2 rounded-full ${DEPT_DOT_COLORS[dId]}"></span>
+                  <span>${label}</span>
+                </button>`;
+            }).join("")}
+          </div>
+
+          <!-- Category Filter + Search -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F0EAE1]">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${["all", "Form", "Curriculum", "Plan", "Other"].map(cat => `
+                <button onclick="window.setResCategory('${cat}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.resCategory === cat ? 'bg-[#E9DFD1] text-[#26221E]' : 'bg-white border border-[#E6DFD5] text-[#7A7267] hover:text-[#26221E]'}">
+                  ${L.resCats[cat]}
+                </button>`).join("")}
+            </div>
+            <input type="text" value="${esc(state.resSearch)}" oninput="window.setResSearch(this.value)" placeholder="${L.resSearch}" class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-xs focus:outline-none focus:ring-2 focus:ring-[#5D9B9B]" />
+          </div>
+        </div>
+
+        <!-- Resource Cards Grid -->
+        ${items.length ? `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${items.map(r => `
+            <div class="warm-card rounded-2xl p-5 flex flex-col justify-between hover:border-[#8CC5C5] transition ${r.pinned ? 'ring-1 ring-[#8CC5C5]' : ''}">
+              <div>
+                <div class="flex items-start justify-between gap-2 mb-2.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${r.pinned ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#2E6F6F] text-white">${isKo ? '공식양식' : 'OFFICIAL'}</span>` : ""}
+                    <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${DEPT_STYLES[r.dept] || DEPT_STYLES.all}">
+                      <span class="w-1.5 h-1.5 rounded-full ${DEPT_DOT_COLORS[r.dept] || DEPT_DOT_COLORS.all}"></span>
+                      ${r.dept === "all" ? (isKo ? "공통" : "Common") : (L.deptShort[r.dept] || r.dept)}
+                    </span>
+                    <span class="text-[11px] font-semibold text-[#8C8275]">${L.resCats[r.category] || r.category}</span>
+                  </div>
+                  <button onclick="window.deleteResource('${r.id}')" class="text-[#C7BEB2] hover:text-rose-600 text-xs p-1">✕</button>
+                </div>
+
+                <div class="flex items-start gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-[#FAF8F5] border border-[#EAE4DB] flex items-center justify-center text-lg shrink-0">
+                    ${catIcon(r.category, !!r.fileData, !!r.builtinForm)}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <h4 class="text-sm font-extrabold text-[#26221E] leading-snug">${esc(r.title)}</h4>
+                    ${r.description ? `<p class="text-xs text-[#6A6258] mt-1 leading-relaxed">${esc(r.description)}</p>` : ""}
+                    ${r.fileName ? `<p class="text-[11px] font-mono text-[#4B8585] mt-1.5 truncate">📎 ${esc(r.fileName)} ${r.fileSizeKb ? `(${r.fileSizeKb} KB)` : ""}</p>` : ""}
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-[#F1ECE4] flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] text-[#9A9084]">${esc(r.author || "Member")}</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${r.builtinForm ? `
+                    <button onclick="window.openBuiltinForm('${r.builtinForm}')" class="px-3 py-1.5 rounded-xl bg-[#26221E] hover:bg-[#3B352F] text-white text-xs font-bold transition">
+                      🖨️ ${L.resPrintForm}
+                    </button>` : ""}
+                  ${r.fileData ? `
+                    <a href="${r.fileData}" download="${esc(r.fileName || 'church_resource')}" class="px-3 py-1.5 rounded-xl bg-[#2E6F6F] hover:bg-[#235757] text-white text-xs font-bold transition">
+                      ⬇ ${L.resDownload}
+                    </a>` : ""}
+                  ${r.linkUrl ? `
+                    <a href="${esc(r.linkUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-[#F3EFE9] hover:bg-[#E5DEC9] text-[#26221E] border border-[#E2D9CC] text-xs font-bold transition">
+                      🔗 ${L.resOpenLink} ↗
+                    </a>` : ""}
+                </div>
+              </div>
+            </div>`).join("")}
+        </div>` : `
+        <div class="warm-card rounded-2xl p-12 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-[#F3EFE9] mx-auto flex items-center justify-center text-2xl mb-3">📂</div>
+          <p class="text-xs sm:text-sm font-semibold text-[#7A7267] mb-4">${L.resEmpty}</p>
+          <button onclick="window.openAddResourceModal()" class="px-4 py-2.5 rounded-xl bg-[#2E6F6F] text-white text-xs font-bold">${L.addResource}</button>
+        </div>`}
       `;
     }
 
@@ -1540,54 +1954,74 @@
       m.innerHTML = "";
     };
 
-    window.openAddEventModal = () => {
+    window.openAddEventModal = (prefillDate = "") => {
+      const isKo = state.lang === "ko";
+      const defaultDept = state.activeDept === "all" ? "ya" : state.activeDept;
+      const fallbackDate = `${state.calYear}-${String(state.calMonth).padStart(2, "0")}-01`;
+      const initDate = (typeof prefillDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(prefillDate)) ? prefillDate : (state.selectedCalDate || fallbackDate);
+
       const m = document.getElementById("modal-root");
       m.innerHTML = `
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#EAE4DB]">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-base font-extrabold text-[#26221E]">${t().addEvent}</h3>
+            <h3 class="text-base font-extrabold text-[#26221E]">🗓️ ${t().addEvent}</h3>
             <button onclick="window.closeModal()" class="text-[#8C8275] hover:text-[#26221E]">✕</button>
           </div>
           <form id="add-ev-form" class="space-y-3">
             <div class="grid grid-cols-2 gap-3">
-              <select id="ev-dept" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
-                <option value="children">아동 1부 (영유아·유치)</option>
-                <option value="junior">아동 2부 (아동부)</option>
-                <option value="youth">청소년부 (Youth)</option>
-                <option value="ya">청년부 (YA)</option>
-              </select>
-              <select id="ev-month" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
-                ${Array.from({length:12},(_,i)=>`<option value="${i+1}">${monthLabel(i+1)} 2027</option>`).join("")}
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '부서 선택' : 'Department'}</label>
+                <select id="ev-dept" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
+                  <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>아동 1부 (영유아·유치)</option>
+                  <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>아동 2부 (아동부)</option>
+                  <option value="youth" ${defaultDept === 'youth' ? 'selected' : ''}>청소년부 (Youth)</option>
+                  <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '날짜 (캘린더 마킹)' : 'Event Date'}</label>
+                <input id="ev-date" type="date" value="${initDate}" required class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '분류' : 'Category'}</label>
+              <select id="ev-cat" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
+                <option value="Worship">Worship / 예배</option>
+                <option value="Fellowship">Fellowship / 친교·모임</option>
+                <option value="Retreat">Retreat &amp; VBS / 수련회</option>
+                <option value="Outreach">Outreach / 섬김·선교</option>
+                <option value="Admin">Admin / 교사·행정회의</option>
               </select>
             </div>
-            <select id="ev-cat" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
-              <option value="Worship">Worship / 예배</option>
-              <option value="Fellowship">Fellowship / 친교</option>
-              <option value="Retreat">Retreat &amp; VBS / 수련회</option>
-              <option value="Outreach">Outreach / 섬김</option>
-              <option value="Admin">Admin / 행정</option>
-            </select>
-            <input id="ev-title" required placeholder="Event Title / 일정 제목" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
-            <textarea id="ev-details" rows="2" placeholder="Details / 세부 내용" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm"></textarea>
+            <input id="ev-title" required placeholder="${isKo ? '일정 제목 (예: 여름성경학교 교사 모임)' : 'Event Title'}" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+            <textarea id="ev-details" rows="2" placeholder="${isKo ? '장소, 시간, 담당자 등 세부 내용' : 'Time, location, notes...'}" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm"></textarea>
             <div class="flex justify-end gap-2 pt-2">
-              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-[#E6DFD5] text-xs font-bold text-[#6A6258]">Cancel</button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-[#26221E] text-white text-xs font-bold">Save</button>
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-[#E6DFD5] text-xs font-bold text-[#6A6258]">${isKo ? '취소' : 'Cancel'}</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#26221E] text-white text-xs font-bold">${isKo ? '캘린더에 저장' : 'Save Event'}</button>
             </div>
           </form>
         </div>`;
       m.classList.remove("hidden");
       document.getElementById("add-ev-form").addEventListener("submit", async (e) => {
         e.preventDefault();
+        const dateVal = document.getElementById("ev-date").value;
+        const yr = Number(dateVal.slice(0, 4));
+        const mo = Number(dateVal.slice(5, 7));
         await addDoc(collection(db, "edu_events"), {
           dept: document.getElementById("ev-dept").value,
-          month: Number(document.getElementById("ev-month").value),
+          date: dateVal,
+          year: yr,
+          month: mo,
           category: document.getElementById("ev-cat").value,
           title: document.getElementById("ev-title").value.trim(),
           details: document.getElementById("ev-details").value.trim(),
           done: false
         });
+        state.calYear = yr;
+        state.calMonth = mo;
+        state.selectedCalDate = dateVal;
         window.closeModal();
-        showToast("일정이 추가되었습니다.");
+        showToast(isKo ? "캘린더에 일정이 등록되었습니다!" : "Event added to calendar!");
       });
     };
 
@@ -1863,6 +2297,354 @@
         window.closeModal();
         showToast(isKo ? "지출 및 영수증이 실시간 등록되었습니다!" : "Expense & receipt saved!");
       });
+    };
+
+
+    // --- CALENDAR NAVIGATION & EVENT EDIT MODAL ---
+    window.shiftCalMonth = (delta) => {
+      let m = state.calMonth + delta;
+      let y = state.calYear;
+      if (m < 1) { m = 12; y -= 1; }
+      if (m > 12) { m = 1; y += 1; }
+      state.calYear = y;
+      state.calMonth = m;
+      state.selectedCalDate = "";
+      renderMain();
+    };
+
+    window.jumpCal = (year, month) => {
+      state.calYear = year;
+      state.calMonth = month;
+      state.selectedCalDate = "";
+      renderMain();
+    };
+
+    window.selectCalDate = (dateStr) => {
+      state.selectedCalDate = state.selectedCalDate === dateStr ? "" : dateStr;
+      renderMain();
+    };
+
+    window.openEventDetailModal = (id) => {
+      const allEnriched = enrichedEvents(state.events);
+      const ev = allEnriched.find(x => x.id === id);
+      if (!ev) return;
+      const isKo = state.lang === "ko";
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#EAE4DB]">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-[#26221E]">🗓️ ${isKo ? '일정 상세 · 날짜 수정' : 'Event Details & Date'}</h3>
+            <button onclick="window.closeModal()" class="text-[#8C8275] hover:text-[#26221E]">✕</button>
+          </div>
+          <form id="edit-ev-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '부서' : 'Department'}</label>
+                <select id="ed-dept" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
+                  <option value="children" ${ev.dept === 'children' ? 'selected' : ''}>아동 1부 (영유아·유치)</option>
+                  <option value="junior" ${ev.dept === 'junior' ? 'selected' : ''}>아동 2부 (아동부)</option>
+                  <option value="youth" ${ev.dept === 'youth' ? 'selected' : ''}>청소년부 (Youth)</option>
+                  <option value="ya" ${ev.dept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '날짜' : 'Date'}</label>
+                <input id="ed-date" type="date" value="${ev._date}" required class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '일정 제목' : 'Title'}</label>
+              <input id="ed-title" required value="${esc(ev.title)}" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '세부 내용' : 'Details'}</label>
+              <textarea id="ed-details" rows="3" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">${esc(ev.details || "")}</textarea>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-[#4A433B] pt-1 cursor-pointer">
+              <input id="ed-done" type="checkbox" ${ev.done ? 'checked' : ''} class="w-4 h-4 rounded accent-[#2E6F6F]" />
+              <span>${isKo ? '완료된 일정으로 표시' : 'Mark as completed'}</span>
+            </label>
+            <div class="flex items-center justify-between pt-3 border-t border-[#F1ECE4]">
+              <button type="button" onclick="window.closeModal(); window.deleteEvent('${ev.id}')" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">${isKo ? '삭제' : 'Delete'}</button>
+              <div class="flex gap-2">
+                <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-[#E6DFD5] text-xs font-bold text-[#6A6258]">${isKo ? '닫기' : 'Close'}</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-[#26221E] text-white text-xs font-bold">${isKo ? '변경 저장' : 'Update'}</button>
+              </div>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+      document.getElementById("edit-ev-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const dVal = document.getElementById("ed-date").value;
+        await updateDoc(doc(db, "edu_events", ev.id), {
+          dept: document.getElementById("ed-dept").value,
+          date: dVal,
+          year: Number(dVal.slice(0, 4)),
+          month: Number(dVal.slice(5, 7)),
+          title: document.getElementById("ed-title").value.trim(),
+          details: document.getElementById("ed-details").value.trim(),
+          done: document.getElementById("ed-done").checked
+        });
+        window.closeModal();
+        showToast(isKo ? "일정이 수정되었습니다." : "Event updated.");
+      });
+    };
+
+    // --- RESOURCES & CHURCH FORMS UPLOAD / PRINT LOGIC ---
+    window.setResCategory = (cat) => { state.resCategory = cat; renderMain(); };
+    window.setResSearch = (val) => { state.resSearch = val; renderMain(); };
+
+    window.deleteResource = async (id) => {
+      if (!confirm(state.lang === "ko" ? "이 자료를 자료실에서 삭제할까요?" : "Delete this resource?")) return;
+      await deleteDoc(doc(db, "edu_resources", id));
+      showToast(state.lang === "ko" ? "자료가 삭제되었습니다." : "Resource removed.");
+    };
+
+    function readResourceFile(file) {
+      return new Promise((resolve, reject) => {
+        if (file.type.startsWith("image/")) {
+          compressReceiptImage(file).then(resolve).catch(reject);
+          return;
+        }
+        if (file.size > 730 * 1024) {
+          reject(new Error("TOO_LARGE"));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("READ_ERR"));
+        reader.onload = (e) => resolve(e.target.result);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.openAddResourceModal = () => {
+      const isKo = state.lang === "ko";
+      const defaultDept = state.activeDept;
+      let attachedData = "";
+      let attachedName = "";
+      let attachedKb = 0;
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#EAE4DB] max-h-[92vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-[#26221E]">📁 ${t().addResource}</h3>
+            <button onclick="window.closeModal()" class="text-[#8C8275] hover:text-[#26221E]">✕</button>
+          </div>
+          <form id="add-res-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '공유 부서' : 'Department'}</label>
+                <select id="res-dept" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
+                  <option value="all" ${defaultDept === 'all' ? 'selected' : ''}>${isKo ? '교회 · 교육부 공통' : 'All / Common'}</option>
+                  <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>아동 1부 (영유아·유치)</option>
+                  <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>아동 2부 (아동부)</option>
+                  <option value="youth" ${defaultDept === 'youth' ? 'selected' : ''}>청소년부 (Youth)</option>
+                  <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '자료 분류' : 'Category'}</label>
+                <select id="res-cat" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm">
+                  <option value="Form">📋 ${isKo ? '교회 행정 폼' : 'Church Form'}</option>
+                  <option value="Curriculum">📚 ${isKo ? '교육 · 교재' : 'Curriculum'}</option>
+                  <option value="Plan">🗂️ ${isKo ? '계획서 · 회의록' : 'Plan / Minutes'}</option>
+                  <option value="Other">📎 ${isKo ? '기타 자료' : 'Other'}</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '자료 · 양식 제목' : 'Title'}</label>
+              <input id="res-title" required placeholder="${isKo ? '예: 2027 여름성경학교 교사 가이드 / 신청 폼' : 'e.g., VBS Teacher Guide / Form'}" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '간단한 설명' : 'Description'}</label>
+              <textarea id="res-desc" rows="2" placeholder="${isKo ? '사용 방법이나 참고 사항을 적어주세요...' : 'Instructions or notes...'}" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm"></textarea>
+            </div>
+
+            <!-- Option 1: Direct File Upload -->
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '📎 파일 직접 첨부 (PDF, Word, Excel, 이미지 · 최대 700KB)' : '📎 Attach File (PDF, Word, Excel, Image · Max 700KB)'}</label>
+              <label for="res-file-input" class="cursor-pointer flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-[#D6CFC4] hover:border-[#5D9B9B] bg-[#FAF8F5] transition text-center">
+                <span id="res-file-status" class="text-xs font-bold text-[#2E6F6F]">
+                  ${isKo ? '+ 클릭하여 파일 선택하기' : '+ Click to choose a file'}
+                </span>
+                <input id="res-file-input" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.hwp,.txt,image/*" class="hidden" />
+              </label>
+            </div>
+
+            <!-- Option 2: Google Drive / Google Form Link -->
+            <div>
+              <label class="block text-[11px] font-bold text-[#7A7267] mb-1">${isKo ? '🔗 구글 드라이브 / 구글 폼 / 외부 링크 (선택 · 대용량 파일용)' : '🔗 Google Drive / Google Form URL (Optional)'}</label>
+              <input id="res-link" type="url" placeholder="https://docs.google.com/..." class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6DFD5] text-sm" />
+            </div>
+
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-[#4A433B] cursor-pointer">
+              <input id="res-pinned" type="checkbox" class="w-4 h-4 rounded accent-[#2E6F6F]" />
+              <span>${isKo ? '중요 공식 양식으로 상단 고정' : 'Pin as official form at top'}</span>
+            </label>
+
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2.5 rounded-xl border border-[#E6DFD5] text-xs font-bold text-[#6A6258]">${isKo ? '취소' : 'Cancel'}</button>
+              <button id="res-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-[#2E6F6F] hover:bg-[#235757] text-white text-xs font-bold shadow-xs transition">${isKo ? '자료실에 등록' : 'Upload Resource'}</button>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+
+      document.getElementById("res-file-input").addEventListener("change", async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        const st = document.getElementById("res-file-status");
+        st.textContent = isKo ? "파일 준비 중..." : "Processing file...";
+        try {
+          attachedData = await readResourceFile(file);
+          attachedName = file.name;
+          attachedKb = Math.max(1, Math.round((attachedData.length * 3) / 4 / 1024));
+          st.className = "text-xs font-bold text-emerald-700";
+          st.textContent = `✓ ${file.name} (${attachedKb} KB)`;
+        } catch (err) {
+          attachedData = "";
+          attachedName = "";
+          st.className = "text-xs font-bold text-rose-600";
+          st.textContent = err.message === "TOO_LARGE"
+            ? (isKo ? "700KB 초과 파일입니다. 아래 구글 드라이브 링크 칸에 공유 링크를 넣어주세요!" : "File exceeds 700KB. Please paste a Google Drive link below!")
+            : (isKo ? "파일을 읽지 못했습니다." : "Could not read file.");
+        }
+      });
+
+      document.getElementById("add-res-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const linkUrl = document.getElementById("res-link").value.trim();
+        if (!attachedData && !linkUrl) {
+          return showToast(isKo ? "파일을 첨부하거나 링크를 입력해 주세요!" : "Please attach a file or enter a link!");
+        }
+        const btn = document.getElementById("res-submit-btn");
+        btn.disabled = true;
+        btn.textContent = isKo ? "등록 중..." : "Uploading...";
+        await addDoc(collection(db, "edu_resources"), {
+          dept: document.getElementById("res-dept").value,
+          category: document.getElementById("res-cat").value,
+          title: document.getElementById("res-title").value.trim(),
+          description: document.getElementById("res-desc").value.trim(),
+          fileData: attachedData,
+          fileName: attachedName,
+          fileSizeKb: attachedKb,
+          linkUrl,
+          pinned: document.getElementById("res-pinned").checked,
+          author: state.user?.displayName || state.user?.email || "Member",
+          createdAt: Date.now()
+        });
+        window.closeModal();
+        showToast(isKo ? "자료실에 새 자료가 공유되었습니다!" : "Resource shared!");
+      });
+    };
+
+    // Printable Official We Are Church Forms
+    window.openBuiltinForm = (type) => {
+      const templates = {
+        expense_voucher: {
+          title: "우리는교회 지출결의서 (Expense Reimbursement Voucher)",
+          sub: "34 Kern Rd. Unit 1, North York, ON M3B 1T1 · 교육부 / 각 부서 공용",
+          body: `
+            <table>
+              <tr><th>청구 부서</th><td>□ 아동 1부 &nbsp; □ 아동 2부 &nbsp; □ 청소년부 &nbsp; □ 청년부 &nbsp; □ 기타 ( &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; )</td><th>청구일자</th><td>2027년 &nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;일</td></tr>
+              <tr><th>청구자 성명</th><td></td><th>수령 방법 (e-Transfer)</th><td>이메일: </td></tr>
+            </table>
+            <h3>지출 세부 내역 (계정코드 301–334 기재)</h3>
+            <table>
+              <thead><tr><th style="width:16%">지출일자</th><th style="width:16%">계정코드</th><th>적요 (구매처 및 지출 내역)</th><th style="width:20%">금액 (CAD $)</th></tr></thead>
+              <tbody>
+                <tr><td>2027- &nbsp; -</td><td></td><td></td><td>$</td></tr>
+                <tr><td>2027- &nbsp; -</td><td></td><td></td><td>$</td></tr>
+                <tr><td>2027- &nbsp; -</td><td></td><td></td><td>$</td></tr>
+                <tr><td>2027- &nbsp; -</td><td></td><td></td><td>$</td></tr>
+                <tr><th colspan="3" style="text-align:right">합 계 (Total Reimbursement)</th><th>$</th></tr>
+              </tbody>
+            </table>
+            <p class="note">※ 원본 영수증을 본 결의서 뒷면에 부착하거나 교육부 대시보드 [예산 관리 → 영수증 등록]에 업로드해 주세요.</p>
+            <table style="margin-top:20px; text-align:center">
+              <tr><th style="width:25%">청구자 (본인)</th><th style="width:25%">교육부 부서장</th><th style="width:25%">총무부 확인</th><th style="width:25%">재정부 지급</th></tr>
+              <tr style="height:56px"><td>(서명)</td><td>(서명)</td><td>(서명)</td><td>(서명)</td></tr>
+            </table>`
+        },
+        facility_booking: {
+          title: "우리는교회 성전 및 교육관 사용 신청서 (Facility Booking Form)",
+          sub: "성전관리부 통합 관리 양식 (사전 신청 필수)",
+          body: `
+            <table>
+              <tr><th>신청 부서 / 모임명</th><td></td><th>책임 담당자 / 연락처</th><td></td></tr>
+              <tr><th>사용 일시</th><td colspan="3">2027년 &nbsp;&nbsp;월 &nbsp;&nbsp;일 ( &nbsp;요일) &nbsp;&nbsp;시 &nbsp;&nbsp;분 ~ &nbsp;&nbsp;시 &nbsp;&nbsp;분 (예상 인원: &nbsp;&nbsp;&nbsp;명)</td></tr>
+              <tr><th>사용 희망 공간</th><td colspan="3">□ 본당 예배실 &nbsp; □ 친교실/주방 &nbsp; □ 아동·유년부실 &nbsp; □ 청년·소그룹실 &nbsp; □ 기타 ( &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; )</td></tr>
+              <tr><th>행사 목적 및 필요 장비</th><td colspan="3" style="height:56px"></td></tr>
+            </table>
+            <h3>퇴실 전 필수 점검 체크리스트 (담당자 확인)</h3>
+            <table>
+              <tr><td>□ 냉난방기(Thermostat) 원상복구 및 전원 확인</td><td>□ 모든 조명 및 방송/음향 전원 OFF</td></tr>
+              <tr><td>□ 쓰레기 및 재활용품 분리 배출 완료</td><td>□ 화장실·싱크대 배수 상태 및 출입문 잠금 확인</td></tr>
+            </table>
+            <table style="margin-top:20px; text-align:center">
+              <tr><th style="width:33%">신청자 서명</th><th style="width:33%">부서장 확인</th><th style="width:34%">성전관리부 승인 (최용근)</th></tr>
+              <tr style="height:56px"><td></td><td></td><td></td></tr>
+            </table>`
+        },
+        parent_consent: {
+          title: "주일학교 수련회 · 야외활동 학부모 동의서 (Parent Permission Form)",
+          sub: "We Are Church Education Ministry · 아동 1부 · 아동 2부 · 청소년부",
+          body: `
+            <table>
+              <tr><th>행사명 (Event)</th><td></td><th>일시 및 장소</th><td></td></tr>
+              <tr><th>학생 이름 / 학년</th><td></td><th>생년월일</th><td></td></tr>
+              <tr><th>학부모 성함</th><td></td><th>비상 연락처</th><td></td></tr>
+              <tr><th>알레르기 / 복용약 / 특이사항</th><td colspan="3" style="height:56px"></td></tr>
+            </table>
+            <p class="note" style="margin-top:14px; line-height:1.6">본인은 위 학생이 우리는교회 교육부가 주관하는 상기 행사에 참가하는 것에 동의하며, 행사 중 안전 지도 및 응급 상황 발생 시 담당 교역자·교사의 필요한 응급 조치에 동의합니다.</p>
+            <table style="margin-top:20px; text-align:center">
+              <tr><th style="width:50%">작성 일자 (Date)</th><th style="width:50%">학부모 서명 (Parent / Guardian Signature)</th></tr>
+              <tr style="height:56px"><td>2027년 &nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;일</td><td></td></tr>
+            </table>`
+        },
+        ya_plan_2027: {
+          title: "2027 우리는교회 청년부 (Young Adults) 핵심 사역 요약",
+          sub: "Prepared by: 이승언, 이충혁, 허인애 · 2027 Education Ministry",
+          body: `
+            <table>
+              <tr><th style="width:24%">주일 YA 예배</th><td>매주 주일 오후 1:30 – 2:47 (찬양·설교·공동체 교제, 지역 청년 점심 초대 및 전도 연계)</td></tr>
+              <tr><th>2027 임원단(안)</th><td>Captain: Noah Jun · Co-Captain: Daeun Choi · Social Media: Hannah Jun</td></tr>
+              <tr><th>찬양팀 / 새신자팀</th><td>찬양팀: Noah, Chris, Daeun, 이승언, 허인애, 이충혁 / 새신자팀: Leah, Minseok, Hannah 외</td></tr>
+              <tr><th>격주 액티비티</th><td>월 1~2회(Biweekly) 볼링, 방탈출, 보드게임, 하이킹, BBQ 등 친목 및 자연스러운 삶의 나눔</td></tr>
+              <tr><th>성경공부 & 소그룹</th><td>연 2~3회(8~12주) 귀납적 성경공부 + 3~4인 소그룹 말씀·기도 나눔 (하반기 청년 소그룹장 세움)</td></tr>
+              <tr><th>연 2회 수련회</th><td>겨울 수련회(2~3월 AirBnB 2박 3일) 및 여름 수련회(7~8월 캠핑/펜션) · 2027 예산 총 $11,600</td></tr>
+            </table>`
+        }
+      };
+      const tpl = templates[type];
+      if (!tpl) return;
+      const win = window.open("", "_blank");
+      if (!win) return showToast("팝업 차단을 해제해 주세요 / Please allow popups to print.");
+      win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>${tpl.title}</title>
+        <style>
+          body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; padding: 36px; color: #1e2426; max-width: 780px; margin: 0 auto; }
+          .hdr { border-bottom: 2px solid #2e6f6f; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+          h1 { font-size: 20px; margin: 0 0 4px 0; }
+          .sub { font-size: 12px; color: #666; margin: 0; }
+          h3 { font-size: 14px; margin: 20px 0 8px 0; color: #2e6f6f; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 13px; }
+          th, td { border: 1px solid #cbd5e1; padding: 9px 11px; text-align: left; }
+          th { background: #f3efe9; font-weight: bold; }
+          .note { font-size: 12px; color: #555; }
+          .print-bar { margin-bottom: 20px; text-align: right; }
+          .btn { background: #26221e; color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+          @media print { .print-bar { display: none; } body { padding: 12px; } }
+        </style></head><body>
+        <div class="print-bar"><button class="btn" onclick="window.print()">🖨️ 인쇄 / PDF로 저장 (Print)</button></div>
+        <div class="hdr"><div><h1>${tpl.title}</h1><p class="sub">${tpl.sub}</p></div><div style="font-size:12px;font-weight:bold;color:#2e6f6f">우리는교회 · WE ARE CHURCH</div></div>
+        ${tpl.body}
+      </body></html>`);
+      win.document.close();
     };
 
   </script>
