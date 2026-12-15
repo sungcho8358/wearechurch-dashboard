@@ -596,6 +596,8 @@
       budget: [],
       expenses: [],
       resources: [],
+      facilityBookings: [],
+      resViewMode: "files", // 'files' | 'facility_submissions'
       history: [],
       posts: [],
       messages: [],
@@ -938,6 +940,12 @@
 
       unsubs.push(onSnapshot(query(collection(db, "edu_expenses"), orderBy("createdAt", "desc")), (snap) => {
         state.expenses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderSidebar();
+        renderMain();
+      }));
+
+      unsubs.push(onSnapshot(query(collection(db, "edu_facility_bookings"), orderBy("createdAt", "desc")), (snap) => {
+        state.facilityBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderSidebar();
         renderMain();
       }));
@@ -1609,14 +1617,22 @@
               </div>
 
               <div class="divide-y divide-slate-100">
-                ${state.resources.slice(0, 2).map(r => `
-                  <div onclick="${r.builtinForm ? `window.openBuiltinForm('${r.builtinForm}')` : `window.setTab('resources')`}" class="cursor-pointer py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 rounded-lg px-1 transition">
+                ${state.resources.slice(0, 2).map(r => {
+                  const isInteractive = r.builtinForm === "expense_voucher" || r.builtinForm === "facility_booking";
+                  const clickHandler = r.builtinForm === "expense_voucher"
+                    ? "window.openOnlineExpenseVoucherModal()"
+                    : (r.builtinForm === "facility_booking"
+                        ? "window.openOnlineFacilityBookingModal()"
+                        : (r.builtinForm ? `window.openBuiltinForm('${r.builtinForm}')` : `window.setTab('resources')`));
+                  return `
+                  <div onclick="${clickHandler}" class="cursor-pointer py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 rounded-lg px-1 transition">
                     <div class="min-w-0">
                       <p class="text-xs font-extrabold text-slate-900 truncate">📋 ${esc(r.title)}</p>
                       <p class="text-[11px] text-slate-400 truncate">${esc(r.author || "")}</p>
                     </div>
-                    <span class="shrink-0 text-[11px] font-bold text-emerald-700">${isKo ? '인쇄 ›' : 'Print ›'}</span>
-                  </div>`).join("")}
+                    <span class="shrink-0 text-[11px] font-bold text-emerald-700">${isInteractive ? (isKo ? '온라인 작성 ›' : 'Fill Online ›') : (isKo ? '인쇄 ›' : 'Print ›')}</span>
+                  </div>`;
+                }).join("")}
 
                 ${exps.slice(0, 1).map(ex => `
                   <div onclick="window.setTab('budget'); window.setBudgetSubTab('expenses');" class="cursor-pointer py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 rounded-lg px-1 transition">
@@ -1630,8 +1646,8 @@
             </div>
 
             <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
-              <button onclick="window.openAddExpenseModal()" class="font-bold text-emerald-700 hover:underline">+ ${isKo ? '영수증 사진 바로 올리기 ›' : 'Upload Receipt Photo ›'}</button>
-              <span class="text-slate-400">${state.resources.length} ${isKo ? '개 양식' : 'forms'}</span>
+              <button onclick="window.openOnlineExpenseVoucherModal()" class="font-bold text-emerald-700 hover:underline">✍️ ${isKo ? '지출결의서 + 영수증 작성 ›' : 'Online Voucher + Receipt ›'}</button>
+              <button onclick="window.openOnlineFacilityBookingModal()" class="font-bold text-slate-600 hover:text-emerald-700 hover:underline">🏛️ ${isKo ? '성전사용 신청 ›' : 'Book Room ›'}</button>
             </div>
           </div>
         </section>
@@ -1916,18 +1932,23 @@
                     <td class="px-4 py-3.5 text-xs font-mono text-slate-500 whitespace-nowrap">${esc(e.date || "")}</td>
                     <td class="px-4 py-3.5">
                       <p class="font-bold text-slate-900 text-[13px]">${esc(e.description)}</p>
-                      <p class="text-[11px] text-slate-400 mt-0.5">${esc(e.budgetTitle || "")}${e.paidBy ? ` · ${esc(e.paidBy)}` : ""}</p>
+                      <p class="text-[11px] text-slate-400 mt-0.5">${esc(e.budgetTitle || "")}${e.paidBy ? ` · ${esc(e.paidBy)}` : ""}${e.etransferEmail ? ` (${esc(e.etransferEmail)})` : ""}</p>
                     </td>
                     <td class="px-4 py-3.5">
                       <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">${L.deptShort[e.dept] || e.dept}</span>
                     </td>
-                    <td class="px-4 py-3.5 text-center">
-                      ${e.receiptData
-                        ? `<button onclick="window.viewReceipt('${e.id}')" class="inline-flex items-center gap-1.5 p-1 pr-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">
-                             <img src="${e.receiptData}" alt="Receipt" class="w-7 h-7 rounded-lg object-cover border border-white" />
-                             <span class="text-[11px] font-bold text-emerald-700">${L.viewReceipt}</span>
-                           </button>`
-                        : `<span class="text-[11px] text-slate-300">${L.noReceipt}</span>`}
+                    <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5">
+                        ${e.receiptData
+                          ? `<button onclick="window.viewReceipt('${e.id}')" class="inline-flex items-center gap-1.5 p-1 pr-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">
+                               <img src="${e.receiptData}" alt="Receipt" class="w-7 h-7 rounded-lg object-cover border border-white" />
+                               <span class="text-[11px] font-bold text-emerald-700">${L.viewReceipt} (${(e.receiptList && e.receiptList.length) || 1})</span>
+                             </button>`
+                          : `<span class="text-[11px] text-slate-300 px-1">${L.noReceipt}</span>`}
+                        <button onclick="window.printSubmittedVoucher('${e.id}')" title="작성된 지출결의서 + 영수증 인쇄" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 transition">
+                          🖨️ ${state.lang === 'ko' ? '결의서' : 'Voucher'}
+                        </button>
+                      </div>
                     </td>
                     <td class="px-4 py-3.5 text-right font-extrabold text-slate-900 whitespace-nowrap tabular-nums">${money(e.amount)}</td>
                     <td class="px-4 py-3.5 text-center">
@@ -1985,6 +2006,7 @@
               </button>
               <button onclick="window.openAddBudgetModal()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">${L.addBudget}</button>
             ` : ""}
+            <button onclick="window.openOnlineExpenseVoucherModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs">✍️ ${state.lang === 'ko' ? '지출결의서 작성 (+영수증)' : 'Fill Expense Voucher'}</button>
             <button onclick="window.openAddExpenseModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs">${L.addExpense}</button>
           </div>
         </div>
@@ -2011,21 +2033,66 @@
         return deptOk && catOk && qOk;
       });
 
-      return `
+      const bookings = state.activeDept === "all"
+        ? state.facilityBookings
+        : state.facilityBookings.filter(b => b.dept === state.activeDept);
+
+      const bookingStatusStyle = (st) => {
+        if (st === "approved") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+        if (st === "completed") return "bg-slate-100 text-slate-600 border-slate-200";
+        return "bg-amber-50 text-amber-800 border-amber-200";
+      };
+      const bookingStatusLabel = (st) => {
+        if (st === "approved") return isKo ? "성전관리부 승인" : "Approved";
+        if (st === "completed") return isKo ? "사용완료" : "Completed";
+        return isKo ? "신청접수" : "Submitted";
+      };
+
+      // Quick Online Fill-In Action Cards
+      const onlineFormQuickCards = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div onclick="window.openOnlineExpenseVoucherModal()" class="cursor-pointer kb-card p-5 border-emerald-200/90 hover:border-emerald-500 hover:shadow-md transition flex items-center justify-between gap-4 bg-gradient-to-br from-white to-emerald-50/40">
+            <div class="min-w-0">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold mb-2">ONLINE FILL-IN + RECEIPT</span>
+              <h4 class="text-sm sm:text-base font-extrabold text-slate-900">${isKo ? '✍️ 지출결의서 온라인 작성 & 영수증 업로드' : '✍️ Online Expense Voucher & Receipt Upload'}</h4>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">${isKo ? '항목별 지출 내역을 화면에서 바로 입력하고 영수증 사진을 첨부해 제출하면, 예산·지출 장부에 즉시 연동되고 인쇄용 결의서도 자동 생성됩니다.' : 'Fill out line items online, attach receipt photos, auto-sync with Finance, and print ready-to-sign vouchers.'}</p>
+            </div>
+            <span class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shadow-xs">${isKo ? '작성하기 ›' : 'Start ›'}</span>
+          </div>
+
+          <div onclick="window.openOnlineFacilityBookingModal()" class="cursor-pointer kb-card p-5 border-sky-200/90 hover:border-sky-500 hover:shadow-md transition flex items-center justify-between gap-4 bg-gradient-to-br from-white to-sky-50/40">
+            <div class="min-w-0">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-extrabold mb-2">ONLINE BOOKING + CALENDAR</span>
+              <h4 class="text-sm sm:text-base font-extrabold text-slate-900">${isKo ? '🏛️ 성전 · 교육관 사용 신청서 온라인 작성' : '🏛️ Online Facility & Room Booking Form'}</h4>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">${isKo ? '사용 일시·공간·장비·체크리스트를 직접 입력하고 필요 시 배치도/영수증 사진을 첨부해 제출하며, 부서 캘린더에도 자동 등록할 수 있습니다.' : 'Fill out room booking details & checklist online, attach photos/receipts if needed, and sync to Schedule.'}</p>
+            </div>
+            <span class="shrink-0 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold shadow-xs">${isKo ? '신청하기 ›' : 'Book ›'}</span>
+          </div>
+        </div>`;
+
+      const headerCard = `
         <div class="kb-card p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 class="text-base font-extrabold text-slate-900">📁 ${L.resTitle}</h3>
-              <p class="text-xs text-slate-500 mt-0.5">${L.resSub}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="window.setResViewMode('files')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${state.resViewMode === 'files' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                📁 ${isKo ? `공식 양식 & 자료실 (${items.length})` : `Forms & Files (${items.length})`}
+              </button>
+              <button onclick="window.setResViewMode('facility_submissions')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${state.resViewMode === 'facility_submissions' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                🏛️ ${isKo ? `성전사용 신청 현황 (${bookings.length})` : `Facility Bookings (${bookings.length})`}
+              </button>
+              <button onclick="window.setTab('budget'); window.setBudgetSubTab('expenses');" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition">
+                🧾 ${isKo ? `제출된 지출결의서 · 영수증 (${state.expenses.length}) ›` : `Submitted Vouchers (${state.expenses.length}) ›`}
+              </button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               ${isAdmin ? `<button onclick="window.openRecoveryCenterModal('edu_resources')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition">
-                ↺ ${isKo ? '수정·삭제 자료 복구' : 'Restore Resources'}
+                ↺ ${isKo ? '자료 복구' : 'Restore'}
               </button>` : ""}
               ${canUpload ? `<button onclick="window.openAddResourceModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition">${L.addResource}</button>` : ""}
             </div>
           </div>
 
+          ${state.resViewMode === "files" ? `
           <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
             <div class="flex flex-wrap items-center gap-1.5">
               ${["all", "Form", "Curriculum", "Plan", "Other"].map(cat => `
@@ -2034,15 +2101,78 @@
                 </button>`).join("")}
             </div>
             <input type="text" value="${esc(state.resSearch)}" oninput="window.setResSearch(this.value)" placeholder="${L.resSearch}" class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          </div>
-        </div>
+          </div>` : ""}
+        </div>`;
 
+      if (state.resViewMode === "facility_submissions") {
+        return onlineFormQuickCards + headerCard + `
+          <div class="kb-card overflow-hidden">
+            ${bookings.length ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-[11px] uppercase font-bold text-slate-500 border-b border-slate-200/80">
+                  <tr>
+                    <th class="px-4 py-3.5">${isKo ? '사용 일시' : 'Date & Time'}</th>
+                    <th class="px-4 py-3.5">${isKo ? '모임명 / 목적' : 'Event / Purpose'}</th>
+                    <th class="px-4 py-3.5">${isKo ? '사용 공간' : 'Rooms'}</th>
+                    <th class="px-4 py-3.5">${isKo ? '신청자 / 첨부' : 'Applicant / Photo'}</th>
+                    <th class="px-4 py-3.5 text-center">${isKo ? '승인 상태' : 'Status'}</th>
+                    <th class="px-4 py-3.5 text-right">${isKo ? '신청서' : 'Form'}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${bookings.map(bk => {
+                    const isOwner = Boolean(state.user && bk.authorUid && bk.authorUid === state.user.uid);
+                    const canDel = isAdmin || isOwner;
+                    return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                      <td class="px-4 py-3.5 whitespace-nowrap">
+                        <p class="text-xs font-extrabold text-slate-900 font-mono">${esc(bk.useDate || "")}</p>
+                        <p class="text-[11px] text-slate-500 font-mono">${esc(bk.startTime || "")} – ${esc(bk.endTime || "")}</p>
+                      </td>
+                      <td class="px-4 py-3.5">
+                        <div class="flex items-center gap-1.5 mb-0.5">
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${DEPT_STYLES[bk.dept] || DEPT_STYLES.all}">${L.deptShort[bk.dept] || bk.dept}</span>
+                          <p class="font-bold text-slate-900 text-[13px]">${esc(bk.eventName || "")}</p>
+                        </div>
+                        <p class="text-[11px] text-slate-500">${esc(bk.purpose || "")}</p>
+                      </td>
+                      <td class="px-4 py-3.5 text-xs font-semibold text-slate-700">${esc((bk.rooms || []).join(", "))}</td>
+                      <td class="px-4 py-3.5 text-xs text-slate-600">
+                        <p class="font-bold text-slate-800">${esc(bk.applicant || "")}</p>
+                        <p class="text-[11px] text-slate-400">${esc(bk.phone || "")}</p>
+                        ${bk.attachmentData ? `<button onclick="window.viewFacilityAttachment('${bk.id}')" class="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline">📎 ${isKo ? '첨부 이미지/영수증 보기' : 'View Attachment'}</button>` : ""}
+                      </td>
+                      <td class="px-4 py-3.5 text-center">
+                        <button onclick="window.cycleFacilityBookingStatus('${bk.id}', '${bk.status || 'submitted'}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${bookingStatusStyle(bk.status)}">
+                          ${bookingStatusLabel(bk.status)}
+                        </button>
+                      </td>
+                      <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                        <button onclick="window.printSubmittedFacilityForm('${bk.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">🖨️ ${isKo ? '신청서 인쇄' : 'Print'}</button>
+                        ${canDel ? `<button onclick="window.deleteFacilityBooking('${bk.id}')" class="text-slate-300 hover:text-rose-600 text-xs p-1 ml-1">✕</button>` : ""}
+                      </td>
+                    </tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>` : `
+            <div class="p-10 text-center">
+              <p class="text-xs sm:text-sm font-semibold text-slate-500 mb-4">${isKo ? '아직 온라인으로 접수된 성전·교육관 사용 신청서가 없습니다.' : 'No facility bookings submitted online yet.'}</p>
+              <button onclick="window.openOnlineFacilityBookingModal()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🏛️ ${isKo ? '성전사용 신청서 작성하기' : 'Book Facility Online'}</button>
+            </div>`}
+          </div>`;
+      }
+
+      return onlineFormQuickCards + headerCard + `
         ${items.length ? `
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           ${items.map(r => {
             const isOwner = Boolean(state.user && r.authorUid && r.authorUid === state.user.uid);
             const canEditRes = isAdmin || (canUpload && !r.builtinForm);
             const canDelRes = isAdmin || (isOwner && !r.builtinForm);
+            const isOnlineVoucher = r.builtinForm === "expense_voucher";
+            const isOnlineFacility = r.builtinForm === "facility_booking";
             return `
             <div class="kb-card p-5 flex flex-col justify-between hover:border-emerald-300 transition ${r.pinned ? 'ring-1 ring-emerald-500/30' : ''}">
               <div>
@@ -2062,10 +2192,12 @@
                 ${r.fileName ? `<p class="text-[11px] font-mono text-emerald-700 mt-1.5 truncate">📎 ${esc(r.fileName)}</p>` : ""}
               </div>
 
-              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                 <span class="text-[11px] text-slate-400">${esc(r.author || "")}</span>
-                <div class="flex items-center gap-2">
-                  ${r.builtinForm ? `<button onclick="window.openBuiltinForm('${r.builtinForm}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🖨️ ${L.resPrintForm}</button>` : ""}
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${isOnlineVoucher ? `<button onclick="window.openOnlineExpenseVoucherModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">✍️ ${isKo ? '온라인 작성 · 영수증 첨부' : 'Fill Online + Receipt'}</button>` : ""}
+                  ${isOnlineFacility ? `<button onclick="window.openOnlineFacilityBookingModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">✍️ ${isKo ? '온라인 작성 · 신청' : 'Fill Online'}</button>` : ""}
+                  ${r.builtinForm ? `<button onclick="window.openBuiltinForm('${r.builtinForm}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🖨️ ${isKo ? '빈 양식 인쇄' : L.resPrintForm}</button>` : ""}
                   ${r.fileData ? `<a href="${r.fileData}" download="${esc(r.fileName || 'resource')}" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">⬇ ${L.resDownload}</a>` : ""}
                   ${r.linkUrl ? `<a href="${esc(r.linkUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🔗 ${L.resOpenLink} ↗</a>` : ""}
                 </div>
@@ -2845,21 +2977,29 @@
     window.viewReceipt = (id) => {
       const exp = state.expenses.find(e => e.id === id);
       if (!exp || !exp.receiptData) return;
+      const imgs = (Array.isArray(exp.receiptList) && exp.receiptList.length) ? exp.receiptList : [exp.receiptData];
       const m = document.getElementById("modal-root");
       m.innerHTML = `
-        <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-5 shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
           <div class="flex items-center justify-between mb-3">
             <div>
               <h3 class="text-sm font-extrabold text-slate-900">${esc(exp.description)}</h3>
-              <p class="text-[11px] text-slate-500">${esc(exp.date || "")} · ${money(exp.amount)} · ${esc(exp.paidBy || "")}</p>
+              <p class="text-[11px] text-slate-500">${esc(exp.date || "")} · ${money(exp.amount)} · ${esc(exp.paidBy || "")} (${imgs.length}장)</p>
             </div>
             <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
           </div>
-          <div class="flex-1 overflow-auto rounded-2xl bg-slate-50 border border-slate-200 p-2 flex items-center justify-center">
-            <img src="${exp.receiptData}" alt="Receipt" class="max-h-[60vh] w-auto object-contain rounded-xl" />
+          <div class="flex-1 overflow-y-auto scrollbar-thin rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-3">
+            ${imgs.map((src, idx) => `
+              <div class="bg-white p-2 rounded-xl border border-slate-200 text-center">
+                <p class="text-[10px] font-bold text-slate-400 mb-1">영수증 #${idx + 1}</p>
+                <img src="${src}" alt="Receipt ${idx + 1}" class="max-h-[52vh] mx-auto w-auto object-contain rounded-lg" />
+              </div>`).join("")}
           </div>
-          <div class="mt-4 flex items-center justify-between">
-            <a href="${exp.receiptData}" download="receipt_${esc(exp.date || '2027')}.jpg" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">⬇ ${t().downloadReceipt}</a>
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <a href="${exp.receiptData}" download="receipt_${esc(exp.date || '2027')}.jpg" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">⬇ ${t().downloadReceipt}</a>
+              <button onclick="window.closeModal(); window.printSubmittedVoucher('${exp.id}');" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">🖨️ 지출결의서 + 영수증 인쇄</button>
+            </div>
             <button onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Close</button>
           </div>
         </div>`;
@@ -3363,9 +3503,10 @@
       const colLabels = {
         all: isKo ? "전체" : "All",
         edu_budget_2027: isKo ? "💰 예산안" : "Budget",
+        edu_expenses: isKo ? "🧾 지출결의·영수증" : "Vouchers",
+        edu_facility_bookings: isKo ? "🏛️ 성전사용신청" : "Facility",
         edu_resources: isKo ? "📁 자료실·폼" : "Resources",
         edu_events: isKo ? "🗓️ 일정" : "Events",
-        edu_expenses: isKo ? "🧾 영수증" : "Receipts",
         edu_members: isKo ? "👥 명단" : "Directory"
       };
 
@@ -3441,6 +3582,629 @@
           </div>
         </div>`;
       m.classList.remove("hidden");
+    };
+
+
+    // =========================================================================
+    // INTERACTIVE ONLINE FILL-IN FORMS (EXPENSE VOUCHER + FACILITY BOOKING)
+    // =========================================================================
+    window.setResViewMode = (mode) => {
+      state.resViewMode = mode;
+      renderMain();
+    };
+
+    // 1) ONLINE EXPENSE REIMBURSEMENT VOUCHER + MULTI-RECEIPT UPLOAD
+    window.openOnlineExpenseVoucherModal = () => {
+      if (!requireMemberAccess()) return;
+      const isKo = state.lang === "ko";
+      const today = new Date().toISOString().slice(0, 10);
+      const defaultDept = state.activeDept === "all" ? "ya" : state.activeDept;
+      const defaultName = state.user?.displayName || (state.user?.email || "").split("@")[0] || "";
+      const defaultEmail = state.user?.email || "";
+
+      let voucherReceipts = []; // array of compressed base64 JPEGs
+
+      const renderBudgetOptions = (deptFilter) => {
+        const list = state.budget.filter(b => !deptFilter || b.dept === deptFilter);
+        const pool = list.length ? list : state.budget;
+        return `<option value="">${isKo ? '계정코드 선택' : 'Code'}</option>` +
+          pool.map(b => `<option value="${b.id}">[${esc(b.code || '-')}] ${esc(b.title)}</option>`).join("");
+      };
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-200">
+            <div>
+              <span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold mb-1">WE ARE CHURCH · OFFICIAL VOUCHER</span>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">✍️ ${isKo ? '우리는교회 지출결의서 온라인 작성 & 영수증 업로드' : 'Online Expense Reimbursement Voucher'}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">${isKo ? '양식을 온라인에서 바로 작성하고 영수증 사진을 첨부해 제출하면 예산·지출 내역에 자동 반영됩니다.' : 'Fill out the voucher online and attach receipt photos directly.'}</p>
+            </div>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+
+          <form id="online-voucher-form" class="space-y-4 mt-4">
+            <!-- Step 1: Claimant & Dept Info -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">1. ${isKo ? '청구 기본 정보' : 'Claimant Information'}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '청구 부서' : 'Department'}</label>
+                  <select id="ov-dept" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold">
+                    <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>아동 1부 (영유아·유치)</option>
+                    <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>아동 2부 (초등)</option>
+                    <option value="youth" ${defaultDept === 'youth' ? 'selected' : ''}>청소년부 (Youth)</option>
+                    <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>청년부 (Young Adults)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '청구 일자' : 'Claim Date'}</label>
+                  <input id="ov-date" type="date" value="${today}" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '청구자 성명 (서명란 자동기재)' : 'Claimant Name'}</label>
+                  <input id="ov-name" type="text" value="${esc(defaultName)}" required placeholder="홍길동" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? 'e-Transfer 수령 이메일' : 'e-Transfer Email'}</label>
+                  <input id="ov-email" type="email" value="${esc(defaultEmail)}" required placeholder="email@example.com" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 2: Dynamic Line Items -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">2. ${isKo ? '지출 세부 내역 (계정코드 301–334)' : 'Expense Line Items'}</p>
+                <button type="button" id="ov-add-row-btn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold transition">+ ${isKo ? '항목 줄 추가' : 'Add Row'}</button>
+              </div>
+
+              <div id="ov-rows-box" class="space-y-2"></div>
+
+              <div class="pt-2.5 border-t border-slate-200 flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-500">${isKo ? '총 청구 합계 (Total CAD)' : 'Total Reimbursement'}</span>
+                <span id="ov-total-display" class="text-lg font-black text-emerald-700 tabular-nums">$0.00</span>
+              </div>
+            </div>
+
+            <!-- Step 3: Direct Receipt Photo Upload (Multi-photo supported!) -->
+            <div class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-extrabold text-emerald-950 uppercase tracking-wider">3. ${isKo ? '영수증 사진 바로 업로드 (여러 장 가능)' : 'Attach Receipt Photos'}</p>
+                <span id="ov-receipt-count" class="text-[11px] font-bold text-emerald-700">0${isKo ? '장 첨부됨' : ' attached'}</span>
+              </div>
+
+              <div id="ov-receipt-gallery" class="hidden grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+
+              <label for="ov-receipt-input" class="cursor-pointer flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-emerald-400 hover:border-emerald-600 bg-white transition text-center">
+                <span id="ov-receipt-prompt" class="text-xs sm:text-sm font-extrabold text-emerald-700">📸 ${isKo ? '여기를 눌러 영수증 촬영 또는 사진 선택 (추가 첨부 가능)' : 'Tap to capture or select receipt photos'}</span>
+                <span class="text-[11px] text-slate-400 mt-0.5">${isKo ? '스마트폰 카메라 촬영 및 갤러리 다중 선택 지원 · 자동 용량 최적화' : 'Supports camera capture & multiple images'}</span>
+                <input id="ov-receipt-input" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input id="ov-open-print" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
+                <span>${isKo ? '제출 완료 후 인쇄/PDF용 결의서 창 바로 열기' : 'Open printable PDF voucher after submit'}</span>
+              </label>
+              <div class="flex items-center gap-2 ml-auto">
+                <button type="button" onclick="window.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
+                <button id="ov-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">
+                  ✓ ${isKo ? '지출결의서 & 영수증 제출하기' : 'Submit Voucher & Receipts'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+
+      const rowsBox = document.getElementById("ov-rows-box");
+      const deptSel = document.getElementById("ov-dept");
+
+      function recalcTotal() {
+        let sum = 0;
+        rowsBox.querySelectorAll(".ov-amt-inp").forEach(inp => {
+          sum += Number(inp.value || 0);
+        });
+        document.getElementById("ov-total-display").textContent = "$" + sum.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function addVoucherRow() {
+        const row = document.createElement("div");
+        row.className = "ov-line-row grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-slate-200";
+        row.innerHTML = `
+          <input type="date" value="${today}" class="ov-date-inp col-span-4 sm:col-span-3 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono" />
+          <select class="ov-code-inp col-span-8 sm:col-span-3 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold">
+            ${renderBudgetOptions(deptSel.value)}
+          </select>
+          <input type="text" required placeholder="${isKo ? '구매처 및 적요 (예: 코스트코 간식)' : 'Vendor & item'}" class="ov-desc-inp col-span-7 sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs" />
+          <input type="number" step="0.01" min="0.01" required placeholder="$0.00" class="ov-amt-inp col-span-4 sm:col-span-2 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-extrabold text-right tabular-nums" />
+          <button type="button" class="ov-del-row hidden col-span-1 text-slate-300 hover:text-rose-600 text-xs font-bold text-center">✕</button>
+        `;
+        row.querySelector(".ov-amt-inp").addEventListener("input", recalcTotal);
+        row.querySelector(".ov-del-row").addEventListener("click", () => {
+          if (rowsBox.children.length > 1) {
+            row.remove();
+            updateDelButtons();
+            recalcTotal();
+          }
+        });
+        rowsBox.appendChild(row);
+        updateDelButtons();
+      }
+
+      function updateDelButtons() {
+        const rows = rowsBox.querySelectorAll(".ov-line-row");
+        rows.forEach(r => {
+          const btn = r.querySelector(".ov-del-row");
+          const amt = r.querySelector(".ov-amt-inp");
+          if (rows.length > 1) {
+            btn.classList.remove("hidden");
+            amt.className = "ov-amt-inp col-span-4 sm:col-span-1 px-1.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-extrabold text-right tabular-nums";
+          } else {
+            btn.classList.add("hidden");
+            amt.className = "ov-amt-inp col-span-5 sm:col-span-2 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-extrabold text-right tabular-nums";
+          }
+        });
+      }
+
+      addVoucherRow();
+      document.getElementById("ov-add-row-btn").addEventListener("click", addVoucherRow);
+      deptSel.addEventListener("change", () => {
+        const opts = renderBudgetOptions(deptSel.value);
+        rowsBox.querySelectorAll(".ov-code-inp").forEach(sel => {
+          const cur = sel.value;
+          sel.innerHTML = opts;
+          sel.value = cur;
+        });
+      });
+
+      function renderReceiptGallery() {
+        const gal = document.getElementById("ov-receipt-gallery");
+        const cnt = document.getElementById("ov-receipt-count");
+        cnt.textContent = isKo ? `${voucherReceipts.length}장 첨부됨` : `${voucherReceipts.length} attached`;
+        if (!voucherReceipts.length) {
+          gal.classList.add("hidden");
+          gal.innerHTML = "";
+          return;
+        }
+        gal.classList.remove("hidden");
+        gal.innerHTML = voucherReceipts.map((src, i) => `
+          <div class="relative group rounded-xl overflow-hidden border border-emerald-200 bg-white p-1">
+            <img src="${src}" class="h-20 w-full object-cover rounded-lg" />
+            <button type="button" onclick="window.__removeOvReceipt(${i})" class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold">✕</button>
+          </div>`).join("");
+      }
+      window.__removeOvReceipt = (idx) => {
+        voucherReceipts.splice(idx, 1);
+        renderReceiptGallery();
+      };
+
+      document.getElementById("ov-receipt-input").addEventListener("change", async (ev) => {
+        const files = Array.from(ev.target.files || []);
+        if (!files.length) return;
+        const promptEl = document.getElementById("ov-receipt-prompt");
+        promptEl.textContent = isKo ? "영수증 사진 최적화 중..." : "Optimizing receipts...";
+        for (const f of files.slice(0, 4)) {
+          try {
+            const comp = await compressReceiptImage(f);
+            voucherReceipts.push(comp);
+          } catch (_) {}
+        }
+        renderReceiptGallery();
+        promptEl.textContent = isKo ? "📸 영수증 사진 추가 첨부하기" : "📸 Add more receipt photos";
+        ev.target.value = "";
+      });
+
+      document.getElementById("online-voucher-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const dept = deptSel.value;
+        const claimDate = document.getElementById("ov-date").value;
+        const claimant = document.getElementById("ov-name").value.trim();
+        const etransferEmail = document.getElementById("ov-email").value.trim();
+        const openPrint = document.getElementById("ov-open-print").checked;
+
+        const rowEls = Array.from(rowsBox.querySelectorAll(".ov-line-row"));
+        const lineItems = rowEls.map(r => {
+          const bId = r.querySelector(".ov-code-inp").value;
+          const bObj = state.budget.find(b => b.id === bId);
+          return {
+            date: r.querySelector(".ov-date-inp").value || claimDate,
+            budgetId: bId,
+            code: bObj ? bObj.code : "",
+            budgetTitle: bObj ? `[${bObj.code}] ${bObj.title}` : "기타",
+            description: r.querySelector(".ov-desc-inp").value.trim(),
+            amount: Number(r.querySelector(".ov-amt-inp").value || 0)
+          };
+        }).filter(x => x.description && x.amount > 0);
+
+        if (!lineItems.length) return showToast(isKo ? "지출 내역과 금액을 입력해 주세요." : "Please enter at least one item.");
+
+        const btn = document.getElementById("ov-submit-btn");
+        btn.disabled = true;
+        btn.textContent = isKo ? "제출 중..." : "Submitting...";
+
+        const totalAmount = lineItems.reduce((s, x) => s + x.amount, 0);
+        const primaryBudget = lineItems.find(x => x.budgetId) || lineItems[0];
+        const summaryDesc = lineItems.length === 1
+          ? lineItems[0].description
+          : `${lineItems[0].description} 외 ${lineItems.length - 1}건`;
+
+        const docRef = await addDoc(collection(db, "edu_expenses"), {
+          dept,
+          date: claimDate,
+          budgetId: primaryBudget.budgetId || "",
+          budgetTitle: primaryBudget.budgetTitle || "기타",
+          description: summaryDesc,
+          amount: Number(totalAmount.toFixed(2)),
+          paidBy: claimant,
+          etransferEmail,
+          lineItems,
+          receiptData: voucherReceipts[0] || "",
+          receiptList: voucherReceipts,
+          isOnlineVoucher: true,
+          status: "submitted",
+          authorUid: state.user?.uid || "",
+          createdAt: Date.now()
+        });
+
+        window.closeModal();
+        state.activeTab = "budget";
+        state.budgetSubTab = "expenses";
+        renderSidebar();
+        renderHeader();
+        renderMain();
+        showToast(isKo ? "✓ 지출결의서 및 영수증이 제출되어 장부에 반영되었습니다!" : "✓ Expense voucher & receipts submitted!");
+
+        if (openPrint) {
+          setTimeout(() => window.printSubmittedVoucher(docRef.id), 250);
+        }
+      });
+    };
+
+    // Print a Filled-In Expense Reimbursement Voucher (with Embedded Receipt Images!)
+    window.printSubmittedVoucher = (expenseId) => {
+      const exp = state.expenses.find(e => e.id === expenseId);
+      if (!exp) return;
+      const deptMap = { children: "아동 1부 (영유아·유치)", junior: "아동 2부 (초등)", youth: "청소년부 (Youth)", ya: "청년부 (Young Adults)" };
+      const lines = (Array.isArray(exp.lineItems) && exp.lineItems.length)
+        ? exp.lineItems
+        : [{ date: exp.date, code: (exp.budgetTitle || "").replace(/[^0-9]/g, ""), budgetTitle: exp.budgetTitle, description: exp.description, amount: exp.amount }];
+      const receipts = (Array.isArray(exp.receiptList) && exp.receiptList.length)
+        ? exp.receiptList
+        : (exp.receiptData ? [exp.receiptData] : []);
+
+      const win = window.open("", "_blank");
+      if (!win) return showToast("팝업 차단을 해제해 주세요.");
+      win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>지출결의서_${esc(exp.paidBy || '')}_${esc(exp.date || '')}</title>
+        <style>
+          body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; padding: 32px; color: #111827; max-width: 800px; margin: 0 auto; }
+          .hdr { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
+          h1 { font-size: 20px; margin: 0 0 4px 0; }
+          .sub { font-size: 12px; color: #6b7280; margin: 0; }
+          h3 { font-size: 13px; margin: 20px 0 8px 0; color: #0f766e; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 13px; }
+          th, td { border: 1px solid #cbd5e1; padding: 9px 11px; text-align: left; }
+          th { background: #f8fafc; font-weight: bold; }
+          .btn { background: #111827; color: #fff; border: 0; padding: 9px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+          .rcp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 10px; }
+          .rcp-box { border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px; text-align: center; page-break-inside: avoid; }
+          .rcp-box img { max-width: 100%; max-height: 320px; object-fit: contain; }
+          @media print { .pbar { display: none; } body { padding: 10px; } }
+        </style></head><body>
+        <div class="pbar" style="text-align:right;margin-bottom:16px"><button class="btn" onclick="window.print()">🖨️ 인쇄 / PDF로 저장</button></div>
+        <div class="hdr">
+          <div><h1>우리는교회 지출결의서 (Expense Reimbursement Voucher)</h1><p class="sub">34 Kern Rd. Unit 1, North York, ON M3B 1T1 · 교육부 온라인 제출본</p></div>
+          <div style="font-size:11px;font-weight:800;color:#0d9488">WE ARE CHURCH</div>
+        </div>
+        <table>
+          <tr><th style="width:18%">청구 부서</th><td style="width:34%"><b>${esc(deptMap[exp.dept] || exp.dept)}</b></td><th style="width:18%">청구 일자</th><td>${esc(exp.date || "")}</td></tr>
+          <tr><th>청구자 성명</th><td><b>${esc(exp.paidBy || "")}</b></td><th>e-Transfer 이메일</th><td>${esc(exp.etransferEmail || "—")}</td></tr>
+        </table>
+        <h3>지출 세부 내역</h3>
+        <table>
+          <thead><tr><th style="width:16%">일자</th><th style="width:24%">계정항목</th><th>적요 (구매처 및 내역)</th><th style="width:18%;text-align:right">금액 (CAD)</th></tr></thead>
+          <tbody>
+            ${lines.map(it => `<tr><td>${esc(it.date || "")}</td><td>${esc(it.budgetTitle || it.code || "—")}</td><td>${esc(it.description || "")}</td><td style="text-align:right;font-weight:bold">$${Number(it.amount || 0).toFixed(2)}</td></tr>`).join("")}
+            <tr><th colspan="3" style="text-align:right">총 청구 합계 (Total)</th><th style="text-align:right;font-size:15px;color:#0f766e">$${Number(exp.amount || 0).toFixed(2)}</th></tr>
+          </tbody>
+        </table>
+        <table style="margin-top:18px; text-align:center">
+          <tr><th style="width:25%">청구자</th><th style="width:25%">교육부 부서장 (조성수)</th><th style="width:25%">총무부 확인</th><th style="width:25%">재정부 지급</th></tr>
+          <tr style="height:56px"><td style="text-align:center;font-weight:bold;color:#334155">${esc(exp.paidBy || "")}<br><span style="font-size:10px;font-weight:normal;color:#64748b">(온라인 제출)</span></td><td></td><td>${exp.status === 'approved' || exp.status === 'reimbursed' ? '✓ 승인됨' : ''}</td><td>${exp.status === 'reimbursed' ? '✓ 지급완료' : ''}</td></tr>
+        </table>
+        ${receipts.length ? `
+          <h3>첨부된 영수증 증빙 (${receipts.length}장)</h3>
+          <div class="rcp-grid">
+            ${receipts.map((src, i) => `<div class="rcp-box"><div style="font-size:11px;color:#64748b;margin-bottom:4px">영수증 #${i + 1}</div><img src="${src}" /></div>`).join("")}
+          </div>
+        ` : `<p style="font-size:11px;color:#94a3b8;margin-top:14px">* 첨부된 영수증 이미지가 없습니다.</p>`}
+      </body></html>`);
+      win.document.close();
+    };
+
+    // 2) ONLINE FACILITY & EDUCATION HALL BOOKING FORM (+ OPTIONAL PHOTO/RECEIPT ATTACHMENT & CALENDAR SYNC)
+    window.openOnlineFacilityBookingModal = () => {
+      if (!requireMemberAccess()) return;
+      const isKo = state.lang === "ko";
+      const today = new Date().toISOString().slice(0, 10);
+      const defaultDept = state.activeDept === "all" ? "ya" : state.activeDept;
+      const defaultName = state.user?.displayName || (state.user?.email || "").split("@")[0] || "";
+      let bookingAttachment = "";
+
+      const ROOM_OPTIONS = [
+        "본당 예배실 (Main Sanctuary)",
+        "친교실 / 주방 (Fellowship Hall & Kitchen)",
+        "아동·유년부실 (Children's Room)",
+        "청년·소그룹실 (YA / Small Group Room)"
+      ];
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-200">
+            <div>
+              <span class="inline-block px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-extrabold mb-1">WE ARE CHURCH · FACILITY MANAGEMENT</span>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">🏛️ ${isKo ? '성전 및 교육관 사용 신청서 온라인 작성' : 'Online Facility Booking Form'}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">${isKo ? '행사 공간 신청 내용을 온라인에서 바로 입력하고, 필요 시 영수증·배치도 사진을 함께 첨부해 제출할 수 있습니다.' : 'Book church rooms online, attach photos/receipts, and sync to Schedule.'}</p>
+            </div>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+
+          <form id="online-facility-form" class="space-y-4 mt-4">
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">1. ${isKo ? '신청 부서 및 일시' : 'Department & Schedule'}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '신청 부서' : 'Department'}</label>
+                  <select id="fb-dept" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold">
+                    <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>아동 1부</option>
+                    <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>아동 2부</option>
+                    <option value="youth" ${defaultDept === 'youth' ? 'selected' : ''}>청소년부</option>
+                    <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '모임 / 행사명' : 'Event Name'}</label>
+                  <input id="fb-event" type="text" required placeholder="${isKo ? '예: 청년부 찬양집회 리허설' : 'Event title'}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '책임자 성함' : 'Person in Charge'}</label>
+                  <input id="fb-name" type="text" value="${esc(defaultName)}" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '연락처 (전화번호)' : 'Contact Phone'}</label>
+                  <input id="fb-phone" type="text" required placeholder="647-000-0000" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '사용 일자' : 'Date'}</label>
+                  <input id="fb-date" type="date" value="${state.selectedCalDate || today}" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '시작 시간' : 'Start Time'}</label>
+                  <input id="fb-start" type="time" value="13:00" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '종료 시간' : 'End Time'}</label>
+                  <input id="fb-end" type="time" value="16:00" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-mono" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Rooms & Purpose -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">2. ${isKo ? '사용 공간 및 필요 장비' : 'Rooms & Equipment'}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${ROOM_OPTIONS.map((rm, idx) => `
+                  <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer hover:border-sky-400">
+                    <input type="checkbox" value="${esc(rm)}" ${idx === 3 ? 'checked' : ''} class="fb-room-chk w-4 h-4 rounded accent-sky-600" />
+                    <span>${esc(rm)}</span>
+                  </label>`).join("")}
+              </div>
+              <textarea id="fb-purpose" rows="2" required placeholder="${isKo ? '사용 목적, 예상 인원, 필요 음향/프로젝터/주방 장비 등' : 'Purpose, headcount, required A/V or kitchen items...'}" class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm"></textarea>
+            </div>
+
+            <!-- Mandatory Exit Checklist Pledge -->
+            <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-2">
+              <p class="text-xs font-extrabold text-amber-950">3. ${isKo ? '퇴실 전 점검 서약 체크리스트 (필수 확인)' : 'Exit Checklist Pledge'}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-700">
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" required checked class="w-3.5 h-3.5 accent-emerald-600" /><span>냉난방기(Thermostat) 원상복구</span></label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" required checked class="w-3.5 h-3.5 accent-emerald-600" /><span>모든 조명 및 음향 전원 OFF</span></label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" required checked class="w-3.5 h-3.5 accent-emerald-600" /><span>쓰레기 및 재활용 분리 배출</span></label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" required checked class="w-3.5 h-3.5 accent-emerald-600" /><span>싱크대 확인 및 출입문 잠금</span></label>
+              </div>
+            </div>
+
+            <!-- Optional Photo / Receipt Upload + Direct Expense Voucher Chain -->
+            <div class="p-4 rounded-2xl bg-sky-50/50 border border-sky-200 space-y-2.5">
+              <p class="text-xs font-extrabold text-sky-950">4. ${isKo ? '참고 사진 · 영수증 첨부 (선택) 및 연동 옵션' : 'Attachment & Sync Options'}</p>
+              <label for="fb-photo-input" class="cursor-pointer flex flex-col items-center justify-center p-3 rounded-xl border-2 border-dashed border-sky-300 hover:border-sky-500 bg-white text-center transition">
+                <div id="fb-photo-preview-wrap" class="hidden mb-2">
+                  <img id="fb-photo-preview" src="" class="max-h-28 mx-auto rounded-lg border border-slate-200" />
+                </div>
+                <span id="fb-photo-prompt" class="text-xs font-bold text-sky-700">📎 ${isKo ? '행사 물품 영수증 또는 공간 배치도 사진 첨부 (선택)' : 'Attach receipt or room setup photo (optional)'}</span>
+                <input id="fb-photo-input" type="file" accept="image/*" class="hidden" />
+              </label>
+
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input id="fb-sync-cal" type="checkbox" checked class="w-4 h-4 rounded accent-sky-600" />
+                  <span>${isKo ? '일정·캘린더에도 이 모임 자동 등록' : 'Also add this event to Ministry Calendar'}</span>
+                </label>
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 cursor-pointer">
+                  <input id="fb-chain-voucher" type="checkbox" class="w-4 h-4 rounded accent-emerald-600" />
+                  <span>${isKo ? '제출 직후 이어서 [지출결의서·영수증] 작성하기' : 'Continue to Expense Voucher next'}</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
+              <button id="fb-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition">
+                ✓ ${isKo ? '성전사용 신청서 제출하기' : 'Submit Facility Booking'}
+              </button>
+            </div>
+          </form>
+        </div>`;
+      m.classList.remove("hidden");
+
+      document.getElementById("fb-photo-input").addEventListener("change", async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        try {
+          bookingAttachment = await compressReceiptImage(file);
+          document.getElementById("fb-photo-preview").src = bookingAttachment;
+          document.getElementById("fb-photo-preview-wrap").classList.remove("hidden");
+          document.getElementById("fb-photo-prompt").textContent = isKo ? "✓ 사진 첨부됨 (클릭하여 변경)" : "✓ Photo attached";
+        } catch (_) {}
+      });
+
+      document.getElementById("online-facility-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const rooms = Array.from(document.querySelectorAll(".fb-room-chk:checked")).map(c => c.value);
+        if (!rooms.length) return showToast(isKo ? "사용할 공간을 최소 1곳 선택해 주세요." : "Select at least one room.");
+
+        const dept = document.getElementById("fb-dept").value;
+        const eventName = document.getElementById("fb-event").value.trim();
+        const applicant = document.getElementById("fb-name").value.trim();
+        const phone = document.getElementById("fb-phone").value.trim();
+        const useDate = document.getElementById("fb-date").value;
+        const startTime = document.getElementById("fb-start").value;
+        const endTime = document.getElementById("fb-end").value;
+        const purpose = document.getElementById("fb-purpose").value.trim();
+        const syncCal = document.getElementById("fb-sync-cal").checked;
+        const chainVoucher = document.getElementById("fb-chain-voucher").checked;
+
+        await addDoc(collection(db, "edu_facility_bookings"), {
+          dept,
+          eventName,
+          applicant,
+          phone,
+          useDate,
+          startTime,
+          endTime,
+          rooms,
+          purpose,
+          attachmentData: bookingAttachment,
+          status: "submitted",
+          authorUid: state.user?.uid || "",
+          createdAt: Date.now()
+        });
+
+        if (syncCal && useDate) {
+          await addDoc(collection(db, "edu_events"), {
+            dept,
+            date: useDate,
+            year: Number(useDate.slice(0, 4)),
+            month: Number(useDate.slice(5, 7)),
+            category: "Admin",
+            title: `[성전사용] ${eventName}`,
+            details: `${startTime}–${endTime} · ${rooms.join(", ")} · 담당: ${applicant}`,
+            done: false,
+            updatedBy: applicant,
+            updatedAt: Date.now()
+          });
+        }
+
+        window.closeModal();
+        state.activeTab = "resources";
+        state.resViewMode = "facility_submissions";
+        renderSidebar();
+        renderHeader();
+        renderMain();
+        showToast(isKo ? "✓ 성전 및 교육관 사용 신청서가 온라인 접수되었습니다!" : "✓ Facility booking submitted!");
+
+        if (chainVoucher) {
+          setTimeout(() => window.openOnlineExpenseVoucherModal(), 300);
+        }
+      });
+    };
+
+    window.viewFacilityAttachment = (id) => {
+      const bk = state.facilityBookings.find(x => x.id === id);
+      if (!bk || !bk.attachmentData) return;
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl border border-slate-200">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900">${esc(bk.eventName)} · 첨부 이미지</h3>
+            <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-800">✕</button>
+          </div>
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-2 text-center">
+            <img src="${bk.attachmentData}" class="max-h-[60vh] mx-auto rounded-xl object-contain" />
+          </div>
+          <div class="mt-4 flex justify-end">
+            <button onclick="window.closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">닫기</button>
+          </div>
+        </div>`;
+      m.classList.remove("hidden");
+    };
+
+    window.cycleFacilityBookingStatus = async (id, current) => {
+      if (!requireAdmin()) return;
+      const prev = state.facilityBookings.find(x => x.id === id);
+      let bk = null;
+      if (prev) bk = await recordBackup("edu_facility_bookings", id, "edit", prev.eventName, prev);
+      const order = ["submitted", "approved", "completed"];
+      await updateDoc(doc(db, "edu_facility_bookings", id), { status: order[(order.indexOf(current) + 1) % order.length] });
+      if (bk) showToast("성전사용 신청 상태가 변경되었습니다.", () => window.restoreHistoryItem(bk.historyId));
+    };
+
+    window.deleteFacilityBooking = async (id) => {
+      if (!requireMemberAccess()) return;
+      const prev = state.facilityBookings.find(x => x.id === id);
+      if (!prev) return;
+      const isOwner = Boolean(state.user && prev.authorUid && prev.authorUid === state.user.uid);
+      if (!canEdit() && !isOwner) return showToast(t().onlyAdminToast);
+      if (!confirm(`'${prev.eventName}' 성전사용 신청서를 삭제할까요?`)) return;
+      const bk = await recordBackup("edu_facility_bookings", id, "delete", prev.eventName, prev);
+      await deleteDoc(doc(db, "edu_facility_bookings", id));
+      showToast("신청서가 삭제되었습니다.", bk ? () => undoDirectBackup("edu_facility_bookings", bk, id) : null);
+    };
+
+    window.printSubmittedFacilityForm = (id) => {
+      const bk = state.facilityBookings.find(x => x.id === id);
+      if (!bk) return;
+      const deptMap = { children: "아동 1부", junior: "아동 2부", youth: "청소년부", ya: "청년부 (YA)" };
+      const win = window.open("", "_blank");
+      if (!win) return showToast("팝업 차단을 해제해 주세요.");
+      win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>성전사용신청서_${esc(bk.eventName || '')}</title>
+        <style>
+          body { font-family: 'Malgun Gothic', sans-serif; padding: 34px; color: #111827; max-width: 780px; margin: 0 auto; }
+          .hdr { border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
+          h1 { font-size: 19px; margin: 0 0 4px 0; }
+          .sub { font-size: 12px; color: #6b7280; margin: 0; }
+          h3 { font-size: 13px; margin: 18px 0 8px 0; color: #0369a1; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 13px; }
+          th, td { border: 1px solid #cbd5e1; padding: 9px 11px; text-align: left; }
+          th { background: #f8fafc; font-weight: bold; }
+          .btn { background: #111827; color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+          @media print { .pbar { display: none; } body { padding: 10px; } }
+        </style></head><body>
+        <div class="pbar" style="text-align:right;margin-bottom:16px"><button class="btn" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button></div>
+        <div class="hdr"><div><h1>우리는교회 성전 및 교육관 사용 신청서</h1><p class="sub">성전관리부 통합 관리 · 온라인 작성본</p></div><div style="font-size:11px;font-weight:800;color:#0284c7">WE ARE CHURCH</div></div>
+        <table>
+          <tr><th style="width:20%">신청 부서 / 모임명</th><td style="width:35%"><b>[${esc(deptMap[bk.dept] || bk.dept)}] ${esc(bk.eventName || "")}</b></td><th style="width:18%">책임자 / 연락처</th><td><b>${esc(bk.applicant || "")}</b> (${esc(bk.phone || "")})</td></tr>
+          <tr><th>사용 일시</th><td colspan="3"><b>${esc(bk.useDate || "")} &nbsp; ${esc(bk.startTime || "")} ~ ${esc(bk.endTime || "")}</b></td></tr>
+          <tr><th>사용 공간</th><td colspan="3">${esc((bk.rooms || []).join(" · "))}</td></tr>
+          <tr><th>사용 목적 및 장비</th><td colspan="3" style="min-height:52px">${esc(bk.purpose || "")}</td></tr>
+        </table>
+        <h3>퇴실 전 점검 서약 체크리스트</h3>
+        <table>
+          <tr><td>☑ 냉난방기(Thermostat) 전원/온도 원상복구</td><td>☑ 모든 조명 및 음향 전원 OFF</td></tr>
+          <tr><td>☑ 쓰레기 및 재활용 분리 배출</td><td>☑ 화장실·싱크대 배수 확인 및 출입문 잠금</td></tr>
+        </table>
+        <table style="margin-top:20px; text-align:center">
+          <tr><th style="width:33%">신청자</th><th style="width:33%">교육부 부서장 확인</th><th style="width:34%">성전관리부 승인</th></tr>
+          <tr style="height:56px"><td style="text-align:center;font-weight:bold">${esc(bk.applicant || "")}<br><span style="font-size:10px;font-weight:normal;color:#64748b">(온라인 서명)</span></td><td></td><td>${bk.status === 'approved' || bk.status === 'completed' ? '✓ 승인됨' : ''}</td></tr>
+        </table>
+        ${bk.attachmentData ? `<h3>첨부 이미지 / 증빙</h3><div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px;text-align:center"><img src="${bk.attachmentData}" style="max-width:100%;max-height:320px;object-fit:contain" /></div>` : ""}
+      </body></html>`);
+      win.document.close();
     };
 
   </script>
