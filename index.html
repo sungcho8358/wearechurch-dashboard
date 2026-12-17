@@ -49,6 +49,9 @@
     <p class="text-xs font-medium text-slate-500">Connecting to We Are Church Education Hub...</p>
   </div>
 
+  <!-- PUBLIC EMBED WIDGET SCREEN (For https://wearechurch.ca/ Live Integration via ?widget=public) -->
+  <div id="public-widget-screen" class="hidden min-h-screen bg-transparent p-2 sm:p-4"></div>
+
   <!-- LOGIN SCREEN -->
   <div id="login-screen" class="hidden min-h-screen bg-[#F4F5F7] flex items-center justify-center p-4">
     <div class="max-w-md w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200/80">
@@ -96,9 +99,14 @@
           <span id="google-btn-label">Google 계정으로 계속하기</span>
         </button>
 
+        <a href="https://wearechurch.ca/" target="_blank" rel="noopener" class="mt-3 w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200 text-emerald-900 font-bold text-xs transition">
+          <span>🌐</span>
+          <span id="login-church-link-label">우리는교회 공식 홈페이지 바로가기 (wearechurch.ca) ↗</span>
+        </a>
+
         <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
           <span>Not Success, But Service</span>
-          <span>Admin-Protected Hub</span>
+          <a href="https://wearechurch.ca/" target="_blank" rel="noopener" class="hover:text-emerald-700 font-semibold">wearechurch.ca</a>
         </div>
       </div>
     </div>
@@ -135,6 +143,24 @@
         </div>
       </div>
 
+      <!-- Official Church Website Quick Shortcut & Integration Box -->
+      <div class="px-3 py-2.5 border-t border-slate-200/80 space-y-1.5">
+        <a href="https://wearechurch.ca/" target="_blank" rel="noopener" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-300 text-xs font-extrabold text-slate-800 hover:text-emerald-900 shadow-2xs transition">
+          <span class="flex items-center gap-2 truncate">
+            <span>🌐</span>
+            <span id="sidebar-church-web-label" class="truncate">우리는교회 홈페이지</span>
+          </span>
+          <span class="text-[11px] text-emerald-700 font-black shrink-0">↗</span>
+        </a>
+        <button onclick="window.openChurchWebModal('sync')" class="w-full flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-200/60 hover:bg-slate-200 text-[11px] font-bold text-slate-700 transition">
+          <span class="flex items-center gap-1.5 truncate">
+            <span>🔗</span>
+            <span id="sidebar-web-sync-btn" class="truncate">홈페이지 연동 · 위젯 코드</span>
+          </span>
+          <span class="text-slate-400">›</span>
+        </button>
+      </div>
+
       <!-- Sync Status Box (Like KB Dashboard Bottom-Left) -->
       <div class="px-3.5 py-2.5 border-t border-slate-200/80 text-[11px]">
         <div class="flex items-center justify-between mb-1.5">
@@ -145,6 +171,10 @@
           <div class="flex items-center justify-between">
             <span class="flex items-center gap-1.5 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Firebase DB</span>
             <span id="sync-status-text" class="text-[10px] text-slate-400">실시간</span>
+          </div>
+          <div onclick="window.openChurchWebModal('sync')" class="flex items-center justify-between cursor-pointer hover:text-emerald-700">
+            <span class="flex items-center gap-1.5 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>wearechurch.ca</span>
+            <span id="web-sync-short-text" class="text-[10px] font-semibold text-emerald-700">위젯연동</span>
           </div>
           <div class="flex items-center justify-between">
             <span class="flex items-center gap-1.5 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Google Auth</span>
@@ -182,7 +212,19 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Official Church Website Direct Shortcut + Integration Hub Pill -->
+          <div class="inline-flex items-center rounded-xl bg-white border border-slate-200 shadow-2xs overflow-hidden">
+            <a href="https://wearechurch.ca/" target="_blank" rel="noopener" title="우리는교회 공식 홈페이지 열기 (https://wearechurch.ca/)" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition">
+              <span>🌐</span>
+              <span id="top-church-web-label" class="hidden md:inline">우리는교회 홈페이지</span>
+              <span class="text-[10px] text-emerald-700">↗</span>
+            </a>
+            <button onclick="window.openChurchWebModal('links')" title="홈페이지 메뉴 바로가기 & 연동 설정" class="px-2 py-1.5 border-l border-slate-200 text-[11px] font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">
+              🔗
+            </button>
+          </div>
+
           <!-- History / Recovery Center Button (Admin Only) -->
           <button id="recovery-center-btn" onclick="window.openRecoveryCenterModal()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-200 hover:border-amber-300 shadow-2xs transition" title="수정/삭제 내역 복구">
             <span>↺</span>
@@ -837,6 +879,17 @@
       document.getElementById("sync-box-title").textContent = L.syncTitle;
       document.getElementById("sync-status-text").textContent = L.syncLive;
       document.getElementById("install-app-label").textContent = L.installApp;
+      const isKo = state.lang === "ko";
+      const lChurch = document.getElementById("login-church-link-label");
+      if (lChurch) lChurch.textContent = isKo ? "우리는교회 공식 홈페이지 바로가기 (wearechurch.ca) ↗" : "Visit We Are Church Website (wearechurch.ca) ↗";
+      const sChurch = document.getElementById("sidebar-church-web-label");
+      if (sChurch) sChurch.textContent = isKo ? "우리는교회 홈페이지" : "wearechurch.ca";
+      const sSync = document.getElementById("sidebar-web-sync-btn");
+      if (sSync) sSync.textContent = isKo ? "홈페이지 연동 · 위젯 코드" : "Website Sync & Widget";
+      const tChurch = document.getElementById("top-church-web-label");
+      if (tChurch) tChurch.textContent = isKo ? "우리는교회 홈페이지" : "Church Web";
+      const wShort = document.getElementById("web-sync-short-text");
+      if (wShort) wShort.textContent = isKo ? "위젯연동" : "Linked";
     }
 
     // --- AUTH ---
@@ -882,6 +935,7 @@
           return;
         }
         state.events = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.month || 1) - (b.month || 1));
+        if (window.schedulePublicFeedSync) window.schedulePublicFeedSync();
         renderSidebar();
         renderMain();
       }));
@@ -974,6 +1028,7 @@
           return;
         }
         state.posts = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+        if (window.schedulePublicFeedSync) window.schedulePublicFeedSync();
         renderSidebar();
         renderMain();
       }));
@@ -1004,8 +1059,18 @@
       document.getElementById("role-short-text").textContent = isPrimaryAdmin() ? "Admin" : (canEdit() ? "Editor" : "Collab");
     }
 
+    const URL_PARAMS = new URLSearchParams(window.location.search);
+    const IS_PUBLIC_WIDGET = ["public", "1", "true", "schedule"].includes((URL_PARAMS.get("widget") || "").toLowerCase());
+
     onAuthStateChanged(auth, (user) => {
       applyStaticTranslations();
+      if (IS_PUBLIC_WIDGET) {
+        document.getElementById("loading-screen").classList.add("hidden");
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("app-shell").classList.add("hidden");
+        if (window.startPublicWidgetMode) window.startPublicWidgetMode();
+        return;
+      }
       document.getElementById("loading-screen").classList.add("hidden");
       state.user = user;
       if (user) {
@@ -2224,14 +2289,24 @@
         ["2:45 – 2:47 PM", "Benediction / Lord's Prayer (축도·주기도문)", "Pastor / All"]
       ];
       return `
-        <div class="kb-card p-6 bg-slate-900 text-white border-slate-800">
-          <p class="text-[11px] font-bold uppercase tracking-widest text-emerald-400 mb-1">WE ARE CHURCH · MARK 10:45</p>
-          <h3 class="text-lg font-extrabold text-white">${isKo ? '성공이 아니라 섬김 (Not Success, But Service)' : 'Not Success, But Service'}</h3>
-          <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
-            ${isKo
-              ? '아동 1부 · 아동 2부 · 청소년부 · 청년부가 하나의 신앙 성장 흐름으로 연결되며, 2027년에는 주일 오후 1:30 청년부(YA) 예배 신설과 함께 전 부서 여름 VBS 및 수련회가 체계적으로 운영됩니다.'
-              : 'Connecting Children 1, Children 2, Youth, and Young Adults into one unified discipleship pathway for 2027.'}
-          </p>
+        <div class="kb-card p-6 bg-slate-900 text-white border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-widest text-emerald-400 mb-1">WE ARE CHURCH · MARK 10:45 · WEARECHURCH.CA</p>
+            <h3 class="text-lg font-extrabold text-white">${isKo ? '성공이 아니라 섬김 (Not Success, But Service)' : 'Not Success, But Service'}</h3>
+            <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+              ${isKo
+                ? '아동 1부 · 아동 2부 · 청소년부 · 청년부가 하나의 신앙 성장 흐름으로 연결되며, 공식 홈페이지(wearechurch.ca)와 교육부 공개 일정·공지가 실시간 연동됩니다.'
+                : 'Connecting Children 1, Children 2, Youth, and Young Adults with live schedule & notice sync to wearechurch.ca.'}
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="https://wearechurch.ca/" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
+              🌐 ${isKo ? '우리는교회 홈페이지 ↗' : 'wearechurch.ca ↗'}
+            </a>
+            <button onclick="window.openChurchWebModal('sync')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-bold transition">
+              🔗 ${isKo ? '홈페이지 연동 위젯' : 'Website Sync'}
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -2358,7 +2433,7 @@
                     <option value="youth">${L.depts.youth}</option>
                     <option value="ya">${L.depts.ya}</option>
                   </select>
-                  <select id="post-cat" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold">
+                  <select id="post-cat" onchange="const cb=document.getElementById('post-web-public'); if(cb) cb.checked=(this.value==='Announcement');" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold">
                     <option value="Announcement">📢 Announcement</option>
                     <option value="Prayer">🙏 Prayer</option>
                     <option value="Agenda">📋 Agenda</option>
@@ -2367,7 +2442,11 @@
                 </div>
                 <input id="post-title" required placeholder="제목 / Title..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 <textarea id="post-body" required rows="2" placeholder="내용을 입력하세요..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
-                <div class="flex justify-end">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 cursor-pointer">
+                    <input id="post-web-public" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
+                    <span>🌐 ${state.lang === 'ko' ? '교회 홈페이지(wearechurch.ca) 연동 위젯에도 공개' : 'Also publish to wearechurch.ca widget'}</span>
+                  </label>
                   <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">${L.postBtn}</button>
                 </div>
               </form>
@@ -2383,6 +2462,7 @@
                         ${p.pinned ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">PIN</span>' : ''}
                         <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${DEPT_STYLES[p.dept] || DEPT_STYLES.all}">${L.deptShort[p.dept] || p.dept}</span>
                         <span class="text-xs font-semibold text-slate-400">${esc(p.category)}</span>
+                        ${(p.webPublic === true || (p.webPublic !== false && p.category === 'Announcement')) ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">🌐 wearechurch.ca 공개</span>` : ''}
                       </div>
                       <span class="text-[11px] text-slate-400">${esc(p.author || "")}</span>
                     </div>
@@ -2670,17 +2750,21 @@
 
     window.submitPost = async (e) => {
       e.preventDefault();
+      const cat = document.getElementById("post-cat").value;
+      const webCb = document.getElementById("post-web-public");
+      const webPublic = webCb ? webCb.checked : (cat === "Announcement");
       await addDoc(collection(db, "edu_posts"), {
         dept: document.getElementById("post-dept").value,
-        category: document.getElementById("post-cat").value,
+        category: cat,
         title: document.getElementById("post-title").value.trim(),
         body: document.getElementById("post-body").value.trim(),
+        webPublic,
         pinned: false, amens: 0,
         author: state.user?.displayName || "Member",
         authorUid: state.user?.uid || "",
         createdAt: Date.now()
       });
-      showToast("게시글이 등록되었습니다.");
+      showToast(webPublic ? "게시글이 등록되어 홈페이지 위젯에도 연동되었습니다!" : "게시글이 내부 게시판에 등록되었습니다.");
     };
     window.amenPost = async (id, cur) => updateDoc(doc(db, "edu_posts", id), { amens: cur + 1 });
     window.deletePost = async (id) => {
@@ -2753,10 +2837,16 @@
             </select>
             <input id="ed-title" required value="${esc(ev.title)}" placeholder="${isKo ? '일정 제목' : 'Event Title'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
             <textarea id="ed-details" rows="3" placeholder="${isKo ? '장소, 시간, 담당 리더, 준비물 등 소통 메모' : 'Location, time, leader in charge, notes...'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">${esc(ev.details || "")}</textarea>
-            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-              <input id="ed-done" type="checkbox" ${ev.done ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
-              <span>${isKo ? '완료된 일정으로 표시' : 'Mark as completed'}</span>
-            </label>
+            <div class="flex flex-col gap-2 pt-1">
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input id="ed-done" type="checkbox" ${ev.done ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
+                <span>${isKo ? '완료된 일정으로 표시' : 'Mark as completed'}</span>
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 cursor-pointer">
+                <input id="ed-web-public" type="checkbox" ${ev.webPublic !== false ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
+                <span>🌐 ${isKo ? '교회 홈페이지(wearechurch.ca) 위젯에 일정 공개' : 'Publish to wearechurch.ca schedule widget'}</span>
+              </label>
+            </div>
             <div class="flex items-center justify-between pt-3 border-t border-slate-100">
               <button type="button" onclick="window.closeModal(); window.deleteEvent('${ev.id}')" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">${isKo ? '일정 삭제' : 'Delete'}</button>
               <div class="flex gap-2">
@@ -2782,6 +2872,7 @@
           title: document.getElementById("ed-title").value.trim(),
           details: document.getElementById("ed-details").value.trim(),
           done: document.getElementById("ed-done").checked,
+          webPublic: document.getElementById("ed-web-public").checked,
           updatedBy: actorName,
           updatedAt: Date.now()
         });
@@ -2823,6 +2914,10 @@
             </select>
             <input id="ev-title" required placeholder="${isKo ? '일정 제목 (예: 청년부 소그룹 리더 모임)' : 'Event Title'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
             <textarea id="ev-details" rows="2" placeholder="${isKo ? '장소, 시간, 담당 리더 등 소통 내용' : 'Location, time, leader in charge...'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm"></textarea>
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 cursor-pointer">
+              <input id="ev-web-public" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
+              <span>🌐 ${isKo ? '교회 홈페이지(wearechurch.ca) 위젯에도 함께 공개' : 'Publish to wearechurch.ca widget'}</span>
+            </label>
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
               <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">${isKo ? '일정 등록' : 'Save'}</button>
@@ -2845,6 +2940,7 @@
           title: document.getElementById("ev-title").value.trim(),
           details: document.getElementById("ev-details").value.trim(),
           done: false,
+          webPublic: document.getElementById("ev-web-public").checked,
           updatedBy: actorName,
           updatedAt: Date.now()
         });
@@ -4205,6 +4301,322 @@
         ${bk.attachmentData ? `<h3>첨부 이미지 / 증빙</h3><div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px;text-align:center"><img src="${bk.attachmentData}" style="max-width:100%;max-height:320px;object-fit:contain" /></div>` : ""}
       </body></html>`);
       win.document.close();
+    };
+
+
+    // =========================================================================
+    // WE ARE CHURCH OFFICIAL WEBSITE (https://wearechurch.ca/) HUB & LIVE SYNC
+    // =========================================================================
+    const CHURCH_WEBSITE_URL = "https://wearechurch.ca/";
+
+    // Debounced Auto-Sync of Sanitized Public Schedule & Notices -> Firestore `edu_public/website_feed`
+    window.schedulePublicFeedSync = () => {
+      if (!state.user) return;
+      clearTimeout(window.__pubSyncTimer);
+      window.__pubSyncTimer = setTimeout(() => {
+        window.syncPublicWebsiteFeed(false);
+      }, 1200);
+    };
+
+    window.syncPublicWebsiteFeed = async (manualToast = false) => {
+      if (!state.user) return;
+      try {
+        const cleanDashUrl = window.location.origin + window.location.pathname;
+        const pubEvents = enrichedEvents(state.events.length ? state.events : SEED_EVENTS)
+          .filter(e => e.webPublic !== false)
+          .map(e => ({
+            id: e.id || "",
+            dept: e.dept || "all",
+            date: e._date,
+            year: e._year,
+            month: e._month,
+            day: e._day,
+            category: e.category || "Worship",
+            title: e.title || "",
+            details: e.details || "",
+            done: Boolean(e.done)
+          }));
+
+        const srcPosts = state.posts.length ? state.posts : SEED_POSTS;
+        const pubNotices = srcPosts
+          .filter(p => p.webPublic === true || (p.webPublic !== false && p.category === "Announcement"))
+          .slice(0, 8)
+          .map(p => ({
+            id: p.id || "",
+            dept: p.dept || "all",
+            category: p.category || "Announcement",
+            title: p.title || "",
+            body: p.body || "",
+            pinned: Boolean(p.pinned),
+            createdAt: p.createdAt || Date.now()
+          }));
+
+        await setDoc(doc(db, "edu_public", "website_feed"), {
+          churchName: "우리는교회 (We Are Church)",
+          churchUrl: CHURCH_WEBSITE_URL,
+          dashboardUrl: cleanDashUrl,
+          events: pubEvents,
+          notices: pubNotices,
+          updatedAt: Date.now(),
+          updatedBy: state.user?.displayName || "Education Hub"
+        }, { merge: true });
+
+        if (manualToast) {
+          showToast(state.lang === "ko"
+            ? `✓ wearechurch.ca 연동 데이터 동기화 완료! (공개 일정 ${pubEvents.length}건 · 공지 ${pubNotices.length}건)`
+            : `✓ Synced ${pubEvents.length} schedules & ${pubNotices.length} notices to wearechurch.ca feed!`);
+        }
+      } catch (err) {
+        console.warn("Public feed sync skipped:", err);
+        if (manualToast) showToast("동기화 중 권한 확인이 필요합니다.");
+      }
+    };
+
+    // PUBLIC EMBEDDED WIDGET MODE (`?widget=public` & optional `&dept=ya`) FOR https://wearechurch.ca/
+    window.startPublicWidgetMode = () => {
+      const root = document.getElementById("public-widget-screen");
+      root.classList.remove("hidden");
+      const initDept = (URL_PARAMS.get("dept") || "all").toLowerCase();
+      let widgetDept = ["all", "children", "junior", "youth", "ya"].includes(initDept) ? initDept : "all";
+      let feedData = {
+        events: enrichedEvents(SEED_EVENTS).map(e => ({ ...e, date: e._date, month: e._month, day: e._day })),
+        notices: SEED_POSTS.filter(p => p.category === "Announcement")
+      };
+
+      const dashBaseUrl = window.location.origin + window.location.pathname;
+
+      const renderWidgetUI = () => {
+        const isKo = state.lang === "ko";
+        const L = t();
+        const evList = (feedData.events || [])
+          .filter(e => !e.done && (widgetDept === "all" || e.dept === widgetDept))
+          .slice(0, 8);
+        const ntList = (feedData.notices || [])
+          .filter(n => widgetDept === "all" || n.dept === "all" || n.dept === widgetDept)
+          .slice(0, 4);
+
+        root.innerHTML = `
+          <div class="max-w-4xl mx-auto kb-card overflow-hidden border border-slate-200 shadow-sm bg-white">
+            <div class="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-300">WE ARE CHURCH · EDUCATION MINISTRY</p>
+                  <h2 class="text-sm sm:text-base font-extrabold">${isKo ? '우리는교회 교육부 실시간 일정 & 소식' : 'Education Ministry Schedule & Notices'}</h2>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <a href="${dashBaseUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
+                  ${isKo ? '교육부 대시보드 로그인 ↗' : 'Open Dashboard ↗'}
+                </a>
+              </div>
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${["all", "children", "junior", "youth", "ya"].map(d => `
+                  <button onclick="window.__setWidgetDept('${d}')" class="px-3 py-1 rounded-full text-xs font-bold border transition ${widgetDept === d ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">
+                    ${L.deptShort[d]}
+                  </button>`).join("")}
+              </div>
+              <a href="${CHURCH_WEBSITE_URL}" target="_blank" rel="noopener" class="text-[11px] font-bold text-emerald-700 hover:underline">wearechurch.ca ↗</a>
+            </div>
+
+            <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-5">
+              <div class="md:col-span-7 space-y-2.5">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">🗓️ ${isKo ? '다가오는 교육부 사역 일정' : 'Upcoming Ministry Schedule'}</h3>
+                ${evList.length ? evList.map(ev => `
+                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 mb-0.5">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${DEPT_STYLES[ev.dept] || DEPT_STYLES.all}">${L.deptShort[ev.dept] || ev.dept}</span>
+                        <span class="text-xs font-extrabold text-slate-900 truncate">${esc(ev.title)}</span>
+                      </div>
+                      ${ev.details ? `<p class="text-[11px] text-slate-500 line-clamp-2">${esc(ev.details)}</p>` : ""}
+                    </div>
+                    <span class="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-extrabold text-emerald-700 tabular-nums">${ev.month}/${ev.day}</span>
+                  </div>`).join("") : `<p class="text-xs text-slate-400 py-6 text-center">${isKo ? '예정된 공개 일정이 없습니다.' : 'No upcoming events.'}</p>`}
+              </div>
+
+              <div class="md:col-span-5 space-y-2.5">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">📢 ${isKo ? '교육부 공지사항' : 'Announcements'}</h3>
+                ${ntList.length ? ntList.map(n => `
+                  <div class="p-3.5 rounded-2xl bg-emerald-50/40 border border-emerald-100">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${DEPT_STYLES[n.dept] || DEPT_STYLES.all}">${L.deptShort[n.dept] || n.dept}</span>
+                    <h4 class="text-xs font-extrabold text-slate-900 mt-1.5">${esc(n.title)}</h4>
+                    <p class="text-[11px] text-slate-600 mt-1 leading-relaxed whitespace-pre-line line-clamp-3">${esc(n.body)}</p>
+                  </div>`).join("") : `<p class="text-xs text-slate-400 py-6 text-center">${isKo ? '등록된 공지가 없습니다.' : 'No announcements.'}</p>`}
+              </div>
+            </div>
+          </div>`;
+      };
+
+      window.__setWidgetDept = (d) => { widgetDept = d; renderWidgetUI(); };
+      renderWidgetUI();
+
+      onSnapshot(doc(db, "edu_public", "website_feed"), (snap) => {
+        if (snap.exists()) {
+          const d = snap.data();
+          if (Array.isArray(d.events) && d.events.length) feedData.events = d.events;
+          if (Array.isArray(d.notices)) feedData.notices = d.notices;
+          renderWidgetUI();
+        }
+      }, () => {});
+    };
+
+    // CHURCH WEBSITE SHORTCUTS & INTEGRATION CENTER MODAL
+    window.copyEmbedBox = (elId, label) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      navigator.clipboard.writeText(el.value);
+      showToast(`✓ ${label}가 클립보드에 복사되었습니다!`);
+    };
+    window.__churchModalTab = "links";
+    window.__embedDeptScope = "all";
+
+    window.openChurchWebModal = (tab = null) => {
+      if (tab) window.__churchModalTab = tab;
+      const curTab = window.__churchModalTab || "links";
+      const isKo = state.lang === "ko";
+      const dashCleanUrl = window.location.origin + window.location.pathname;
+      const scopeParam = window.__embedDeptScope === "all" ? "" : `&dept=${window.__embedDeptScope}`;
+      const widgetLiveUrl = `${dashCleanUrl}?widget=public${scopeParam}`;
+
+      const iframeSnippet = `<!-- 우리는교회 교육부 실시간 일정·공지 연동 위젯 (wearechurch.ca 삽입용) -->\n<div style="max-width:960px;margin:24px auto;">\n  <iframe src="${widgetLiveUrl}" style="width:100%;min-height:540px;border:0;border-radius:20px;box-shadow:0 4px 20px rgba(15,23,42,0.06);" loading="lazy" title="우리는교회 교육부 실시간 소식"></iframe>\n</div>`;
+
+      const navMenuSnippet = `<!-- wearechurch.ca 상단 메뉴바 [사역] 드롭다운 또는 버튼 추가용 HTML -->\n<a href="${dashCleanUrl}" target="_blank" rel="noopener" class="dropdown-item">\n  교육부 행정 대시보드 (교사·리더)\n</a>`;
+
+      const firestorePublicRuleSnippet = `// Firebase 콘솔 -> Firestore Database -> Rules 에 아래 4줄을 추가하면\n// 로그인하지 않은 교회 홈페이지(wearechurch.ca) 방문자도 공개 일정 위젯을 볼 수 있습니다.\nmatch /edu_public/{docId} {\n  allow read: if true;\n  allow write: if request.auth != null;\n}`;
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col">
+          <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-100">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold mb-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> WEARECHURCH.CA CONNECTED
+              </span>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">🌐 ${isKo ? '우리는교회 공식 웹페이지 바로가기 & 연동 센터' : 'We Are Church Website Hub & Sync'}</h3>
+            </div>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+
+          <div class="flex flex-wrap gap-2 my-3.5">
+            <button onclick="window.openChurchWebModal('links')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${curTab === 'links' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+              🌐 ${isKo ? '우리는교회 웹페이지 바로가기' : 'Church Website Shortcuts'}
+            </button>
+            <button onclick="window.openChurchWebModal('sync')" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${curTab === 'sync' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+              🔗 ${isKo ? '홈페이지 ↔ 대시보드 실시간 연동' : 'Website Live Integration'}
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto scrollbar-thin space-y-4 pr-1">
+            ${curTab === "links" ? `
+              <div class="p-5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p class="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">평범함 속에서 다름을 제시하는 교회</p>
+                  <h4 class="text-base sm:text-lg font-extrabold mt-0.5">우리는교회 공식 홈페이지 (wearechurch.ca)</h4>
+                  <p class="text-xs text-slate-300 mt-1">성공이 아니라 섬김 (NOT SUCCESS, BUT SERVICE) · 마가복음 10:45상</p>
+                </div>
+                <a href="https://wearechurch.ca/" target="_blank" rel="noopener" class="shrink-0 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold text-center shadow-sm transition">
+                  홈페이지 새 창 열기 ↗
+                </a>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <a href="https://wearechurch.ca/" target="_blank" rel="noopener" class="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50/60 border border-slate-200 hover:border-emerald-300 transition flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-extrabold text-slate-900">📺 주일예배 설교 & 금요기도회</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">홈페이지 예배 영상 섹션 바로가기</p>
+                  </div>
+                  <span class="text-emerald-700 font-bold text-xs">↗</span>
+                </a>
+                <a href="https://wearechurch.ca/" target="_blank" rel="noopener" class="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50/60 border border-slate-200 hover:border-emerald-300 transition flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-extrabold text-slate-900">📰 교회주보 · 공지사항 · 자료실</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">소식과 자료 메뉴 확인하기</p>
+                  </div>
+                  <span class="text-emerald-700 font-bold text-xs">↗</span>
+                </a>
+                <a href="https://wearechurch.ca/" target="_blank" rel="noopener" class="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50/60 border border-slate-200 hover:border-emerald-300 transition flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-extrabold text-slate-900">🌱 WAD 양육과정 & 선교 사역</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">첫걸음 신앙 · 정서적으로 건강한 영성 · 일대일</p>
+                  </div>
+                  <span class="text-emerald-700 font-bold text-xs">↗</span>
+                </a>
+                <div onclick="window.copyText('wearechurch123@gmail.com', '교회 공식 이메일 / e-Transfer')" class="cursor-pointer p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50/60 border border-slate-200 hover:border-emerald-300 transition flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-extrabold text-slate-900">💝 온라인 헌금 / 교회 문의 이메일</p>
+                    <p class="text-[11px] font-mono text-emerald-700 mt-0.5">wearechurch123@gmail.com (클릭 복사)</p>
+                  </div>
+                  <span class="text-slate-400 font-bold text-[11px]">복사</span>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <div>
+                  <span class="font-extrabold text-slate-800">📍 오시는 길:</span> 34 Kern Rd. Unit 1, North York, ON M3B 1T1
+                  <span class="mx-1.5 text-slate-300">|</span>
+                  <span class="font-extrabold text-slate-800">📞 Tel:</span> (647) 922-7428
+                </div>
+                <button onclick="window.copyText('34 Kern Rd. Unit 1, North York, ON M3B 1T1', '교회 주소')" class="text-[11px] font-bold text-emerald-700 hover:underline">주소 복사</button>
+              </div>
+            ` : `
+              <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-extrabold text-emerald-950">🔄 대시보드 ↔ wearechurch.ca 실시간 데이터 연동</p>
+                  <p class="text-[11px] text-emerald-800 mt-0.5 leading-relaxed">
+                    대시보드에서 <b>🌐 홈페이지 공개</b>가 체크된 일정과 공지사항만 추출하여 예산·개인연락처 노출 없이 안전하게 <b>wearechurch.ca</b> 위젯으로 실시간 송출합니다.
+                  </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button onclick="window.syncPublicWebsiteFeed(true)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">
+                    🔄 지금 즉시 동기화
+                  </button>
+                  <a href="${widgetLiveUrl}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-900 border border-emerald-300 text-xs font-extrabold transition">
+                    👁️ 위젯 미리보기 ↗
+                  </a>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-slate-800">1. 홈페이지에 삽입할 부서 범위 선택:</span>
+                <div class="flex flex-wrap gap-1">
+                  ${[["all","교육부 전체"],["children","아동 1부"],["junior","아동 2부"],["youth","청소년부"],["ya","청년부"]].map(([k, lbl]) => `
+                    <button onclick="window.__embedDeptScope='${k}'; window.openChurchWebModal('sync');" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${window.__embedDeptScope === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${lbl}</button>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <p class="text-xs font-extrabold text-slate-900">2. wearechurch.ca 페이지 삽입용 실시간 위젯 코드 (HTML)</p>
+                  <button onclick="window.copyEmbedBox('embed-iframe-code', '위젯 HTML 코드')" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">코드 복사</button>
+                </div>
+                <p class="text-[11px] text-slate-500">우리는교회 웹사이트(HTML 구조)의 <b>사역</b> 또는 <b>소식과 자료</b> 페이지 원하는 위치에 붙여넣으면 대시보드 일정·공지가 자동 표시됩니다.</p>
+                <textarea id="embed-iframe-code" readonly rows="4" class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-mono text-[11px] text-slate-700 focus:outline-none">${esc(iframeSnippet)}</textarea>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <p class="text-xs font-extrabold text-slate-900">3. wearechurch.ca 상단 메뉴바 [사역] 바로가기 버튼 코드</p>
+                  <button onclick="window.copyEmbedBox('embed-nav-code', '메뉴 버튼 코드')" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">코드 복사</button>
+                </div>
+                <textarea id="embed-nav-code" readonly rows="3" class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-mono text-[11px] text-slate-700 focus:outline-none">${esc(navMenuSnippet)}</textarea>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <p class="text-xs font-extrabold text-amber-950">🔒 (선택) 비로그인 홈페이지 방문자용 Firebase 규칙 4줄</p>
+                  <button onclick="window.copyEmbedBox('embed-rule-code', 'Firebase 보안 규칙')" class="px-2.5 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-bold">규칙 복사</button>
+                </div>
+                <textarea id="embed-rule-code" readonly rows="4" class="w-full p-2.5 rounded-xl bg-white border border-amber-200 font-mono text-[11px] text-slate-700 focus:outline-none">${esc(firestorePublicRuleSnippet)}</textarea>
+              </div>
+            `}
+          </div>
+        </div>`;
+      m.classList.remove("hidden");
     };
 
   </script>
