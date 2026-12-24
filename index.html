@@ -629,6 +629,9 @@
       calYear: 2027,
       calMonth: 1,
       selectedCalDate: "",
+      gcalDepts: { children: true, junior: true, youth: true, ya: true, holidays: true },
+      gcalSearch: "",
+      emailConfig: { mode: "gmail", webhookUrl: "", serviceId: "", templateId: "", publicKey: "", senderName: "우리는교회 교육부" },
       resCategory: "all",
       resSearch: "",
       budgetSubTab: "plan",
@@ -762,20 +765,92 @@
       else day = nthWeekdayOfMonth(yr, mo, 0, Math.min(4, (seqIdx % 4) + 1));
       return `${yr}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     }
+    function addDaysStr(dateStr, addDays) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d + addDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    }
+
+    function inferEndDateStr(e, startStr) {
+      if (e.endDate && /^\d{4}-\d{2}-\d{2}$/.test(e.endDate) && e.endDate >= startStr) return e.endDate;
+      const t = (e.title || "").toLowerCase();
+      if (t.includes("2n3d") || t.includes("winter retreat") || t.includes("겨울 수련회") || t.includes("summer retreat") || t.includes("여름 수련회")) {
+        return addDaysStr(startStr, 2);
+      }
+      if (t.includes("vbs") || t.includes("여름성경학교") || t.includes("kosta")) {
+        return addDaysStr(startStr, 2);
+      }
+      return startStr;
+    }
+
     function enrichedEvents(list) {
       const counters = {};
       return list.map(e => {
         const m = Number(e.month || (e.date ? Number(e.date.slice(5, 7)) : 1));
         counters[m] = (counters[m] || 0) + 1;
         const dateStr = getEventDateStr(e, counters[m] - 1);
+        const endStr = inferEndDateStr(e, dateStr);
         return {
           ...e,
           _date: dateStr,
+          _endDate: endStr,
+          _isMultiDay: endStr > dateStr,
           _year: Number(dateStr.slice(0, 4)),
           _month: Number(dateStr.slice(5, 7)),
           _day: Number(dateStr.slice(8, 10))
         };
-      }).sort((a, b) => a._date.localeCompare(b._date));
+      }).sort((a, b) => a._date.localeCompare(b._date) || (b._isMultiDay ? 1 : 0) - (a._isMultiDay ? 1 : 0));
+    }
+
+    // Official Ontario / Church Holidays for Google Calendar Display (Green solid bars like screenshot)
+    function getOntarioChurchHolidays(yr) {
+      const fixed = [
+        { date: `${yr}-01-01`, endDate: `${yr}-01-01`, title: state.lang === "ko" ? "신정 (New Year's Day)" : "New Year's Day" },
+        { date: `${yr}-02-15`, endDate: `${yr}-02-15`, title: state.lang === "ko" ? "패밀리 데이 (Family Day)" : "Family Day (ON)" },
+        { date: `${yr}-03-26`, endDate: `${yr}-03-26`, title: state.lang === "ko" ? "성금요일 (Good Friday)" : "Good Friday" },
+        { date: `${yr}-03-28`, endDate: `${yr}-03-28`, title: state.lang === "ko" ? "부활주일 (Easter Sunday)" : "Easter Sunday" },
+        { date: `${yr}-05-24`, endDate: `${yr}-05-24`, title: state.lang === "ko" ? "빅토리아 데이 (Victoria Day)" : "Victoria Day" },
+        { date: `${yr}-07-01`, endDate: `${yr}-07-01`, title: state.lang === "ko" ? "캐나다 데이 (Canada Day)" : "Canada Day" },
+        { date: `${yr}-09-06`, endDate: `${yr}-09-06`, title: state.lang === "ko" ? "노동절 (Labour Day)" : "Labour Day" },
+        { date: `${yr}-10-11`, endDate: `${yr}-10-11`, title: state.lang === "ko" ? "추수감사절 (Thanksgiving)" : "Thanksgiving Day" },
+        { date: `${yr}-12-24`, endDate: `${yr}-12-24`, title: state.lang === "ko" ? "성탄절 이브 (Christmas Eve)" : "Christmas Eve" },
+        { date: `${yr}-12-25`, endDate: `${yr}-12-25`, title: state.lang === "ko" ? "성탄절 (Christmas Day)" : "Christmas Day" },
+        { date: `${yr}-12-26`, endDate: `${yr}-12-26`, title: state.lang === "ko" ? "박싱 데이 (Boxing Day)" : "Boxing Day" }
+      ];
+      return fixed.map((h, idx) => ({
+        id: `__holiday_${yr}_${idx}`,
+        isHoliday: true,
+        dept: "holidays",
+        category: "Holiday",
+        title: h.title,
+        _date: h.date,
+        _endDate: h.endDate,
+        _isMultiDay: false,
+        _year: yr,
+        _month: Number(h.date.slice(5, 7)),
+        _day: Number(h.date.slice(8, 10))
+      }));
+    }
+
+    // Google Calendar Solid Bar Colors (Matches user's Google Calendar screenshot!)
+    function getGcalBarStyle(ev) {
+      if (ev.isHoliday || ev.dept === "holidays") return "bg-[#0B8043] hover:bg-[#096936] text-white"; // Google Calendar Holiday Basil Green
+      if (ev.colorTag) return ev.colorTag;
+      if (ev.category === "Retreat") return "bg-[#F4511E] hover:bg-[#D94315] text-white"; // Tangerine / Coral Multi-day Bar
+      if (ev.dept === "children") return "bg-[#E67C73] hover:bg-[#D66960] text-white"; // Flamingo Coral
+      if (ev.dept === "junior") return "bg-[#F6BF26] hover:bg-[#E0AB15] text-slate-900"; // Banana Gold
+      if (ev.dept === "youth") return "bg-[#039BE5] hover:bg-[#0284C7] text-white"; // Peacock Blue
+      if (ev.dept === "ya") return "bg-[#8E24AA] hover:bg-[#7B1FA2] text-white"; // Grape Purple
+      return "bg-[#3F51B5] hover:bg-[#334296] text-white"; // Blueberry
+    }
+
+    function getGcalDotColor(ev) {
+      if (ev.isHoliday) return "#0B8043";
+      if (ev.dept === "children") return "#E67C73";
+      if (ev.dept === "junior") return "#F6BF26";
+      if (ev.dept === "youth") return "#039BE5";
+      if (ev.dept === "ya") return "#8E24AA";
+      return "#0D9488";
     }
 
     // --- LIVE TORONTO CLOCK & WEATHER (Like KB GLOBAL TRADING Top Strip) ---
@@ -924,6 +999,13 @@
         updateUserRoleUI();
         renderHeader();
         renderMain();
+      }));
+
+      // Email notification configuration doc (optional automated webhook / EmailJS config)
+      unsubs.push(onSnapshot(doc(db, "edu_settings", "email_notifications"), (snap) => {
+        if (snap.exists()) {
+          state.emailConfig = { ...state.emailConfig, ...snap.data() };
+        }
       }));
 
       unsubs.push(onSnapshot(collection(db, "edu_events"), async (snap) => {
@@ -1383,14 +1465,16 @@
 
       const miniCells = [];
       for (let i = 0; i < firstDayIdx; i++) miniCells.push(`<div class="h-7"></div>`);
+      const todayIsoStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
       for (let d = 1; d <= daysInMonth; d++) {
         const dStr = `${yr}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
         const dList = byDay[d] || [];
+        const isToday = dStr === todayIsoStr;
         const isSel = state.selectedCalDate === dStr;
         miniCells.push(`
-          <button onclick="window.selectCalDate('${dStr}')" class="h-8 rounded-lg flex flex-col items-center justify-center relative transition ${isSel ? 'bg-slate-900 text-white font-extrabold' : (dList.length ? 'bg-slate-50 hover:bg-emerald-50 font-bold text-slate-900' : 'hover:bg-slate-100 text-slate-600')} text-[11px] tabular-nums">
+          <button onclick="window.selectCalDate('${dStr}')" class="h-8 rounded-full flex flex-col items-center justify-center relative transition ${isToday ? 'bg-[#1A73E8] text-white font-extrabold shadow-xs' : (isSel ? 'bg-[#D2E3FC] text-[#185ABC] font-extrabold' : (dList.length ? 'hover:bg-slate-100 font-bold text-slate-900' : 'hover:bg-slate-100 text-slate-600'))} text-[11px] tabular-nums">
             <span>${d}</span>
-            ${dList.length ? `<span class="flex gap-0.5 mt-0.5">${dList.slice(0, 3).map(x => `<span class="w-1 h-1 rounded-full ${isSel ? 'bg-emerald-300' : DEPT_DOT_COLORS[x.dept]}"></span>`).join("")}</span>` : `<span class="h-1 mt-0.5"></span>`}
+            ${dList.length ? `<span class="flex gap-0.5 mt-0.5">${dList.slice(0, 3).map(x => `<span class="w-1 h-1 rounded-full ${isToday ? 'bg-white' : DEPT_DOT_COLORS[x.dept]}"></span>`).join("")}</span>` : `<span class="h-1 mt-0.5"></span>`}
           </button>`);
       }
 
@@ -1720,85 +1804,360 @@
     }
 
     // =========================================================================
-    // 2. SCHEDULE & FULL CALENDAR TAB (Full Month Grid | Quarterly | List)
+    // 2. GOOGLE CALENDAR STYLE WORKSPACE (Multi-Day Spanning Bars, Mini-Cal, Email Notify)
     // =========================================================================
+    const MONTHS_FULL_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
     function renderPlan() {
       const L = t();
       const isKo = state.lang === "ko";
       const editable = canEditSchedule();
-      const allEnriched = enrichedEvents(state.events);
-      const evs = state.activeDept === "all" ? allEnriched : allEnriched.filter(e => e.dept === state.activeDept);
+      const yr = state.calYear;
+      const mo = state.calMonth;
+      const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
-      const topBar = `
-        <div class="kb-card p-4 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button onclick="window.setPlanView('month')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${state.planView === 'month' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">🗓️ ${L.monthView}</button>
-            <button onclick="window.setPlanView('quarter')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${state.planView === 'quarter' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">📊 ${L.quarterView}</button>
-            <button onclick="window.setPlanView('list')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${state.planView === 'list' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">📋 ${L.listView}</button>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${["all", "children", "junior", "youth", "ya"].map(dId => `
-              <button onclick="window.setDept('${dId}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${state.activeDept === dId ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
-                <span class="w-2 h-2 rounded-full ${DEPT_DOT_COLORS[dId]}"></span>${L.deptShort[dId]}
-              </button>`).join("")}
-            <button onclick="window.openAddEventModal(state.selectedCalDate || '')" class="ml-1 px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-2xs transition">
-              ${L.addEvent}
+      // Combine Firestore events + optional Church/Ontario Holidays, filtered by Google Calendar "My calendars" checkboxes & search
+      const q = (state.gcalSearch || "").trim().toLowerCase();
+      const rawEnriched = enrichedEvents(state.events);
+      const holidays = state.gcalDepts.holidays ? getOntarioChurchHolidays(yr) : [];
+
+      const evs = [...rawEnriched, ...holidays].filter(e => {
+        if (!e.isHoliday) {
+          if (state.activeDept !== "all" && e.dept !== state.activeDept) return false;
+          if (state.gcalDepts[e.dept] === false) return false;
+        }
+        if (q) {
+          const hay = `${e.title || ""} ${e.details || ""} ${e.category || ""} ${(e.attendees || []).map(a => a.name + " " + a.email).join(" ")}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      // Top Google Calendar Toolbar: [Today] [<] [>] [Month Year] | Search | Email Config | View Switcher
+      const headerTitle = isKo ? `${yr}년 ${mo}월` : `${MONTHS_FULL_EN[mo - 1]} ${yr}`;
+      const topToolbar = `
+        <div class="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+          <!-- Left: Google Calendar Icon + Today + < > + Big Month Title -->
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div class="flex items-center gap-2 pr-1">
+              <div class="w-9 h-9 rounded-xl bg-[#1A73E8] text-white font-black text-sm flex flex-col items-center justify-center leading-none shadow-xs">
+                <span class="text-[8px] font-bold uppercase opacity-85">${MONTHS_EN[mo - 1]}</span>
+                <span>${new Date().getDate()}</span>
+              </div>
+              <span class="hidden sm:inline text-base font-extrabold text-slate-800 tracking-tight">${isKo ? '캘린더' : 'Calendar'}</span>
+            </div>
+
+            <button onclick="window.goCalToday()" class="px-3.5 py-1.5 rounded-full border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+              ${isKo ? '오늘 (Today)' : 'Today'}
             </button>
+
+            <div class="inline-flex items-center gap-0.5">
+              <button onclick="window.shiftCalMonth(-1)" title="${isKo ? '이전 달' : 'Previous month'}" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 font-bold text-sm transition">‹</button>
+              <button onclick="window.shiftCalMonth(1)" title="${isKo ? '다음 달' : 'Next month'}" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 font-bold text-sm transition">›</button>
+            </div>
+
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight tabular-nums">${headerTitle}</h3>
+          </div>
+
+          <!-- Right: Search + Email Settings + Month/Quarter/Schedule Dropdown Switcher -->
+          <div class="flex flex-wrap items-center gap-2 ml-auto">
+            <div class="relative">
+              <input type="text" value="${esc(state.gcalSearch)}" oninput="window.setGcalSearch(this.value)" placeholder="${isKo ? '일정·참석자 검색...' : 'Search events...'}" class="w-36 sm:w-48 pl-8 pr-3 py-1.5 rounded-full bg-slate-100 focus:bg-white border border-transparent focus:border-slate-300 text-xs focus:outline-none transition" />
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+            </div>
+
+            <button onclick="window.openEmailSettingsModal()" title="자동 이메일 발송 연동 설정" class="px-3 py-1.5 rounded-full bg-sky-50 hover:bg-sky-100 text-[#1A73E8] border border-sky-200 text-xs font-extrabold transition flex items-center gap-1">
+              <span>✉️</span>
+              <span class="hidden md:inline">${isKo ? '이메일 알림 설정' : 'Email Alerts'}</span>
+            </button>
+
+            <div class="inline-flex rounded-full bg-slate-100 p-0.5 border border-slate-200">
+              <button onclick="window.setPlanView('month')" class="px-3 py-1 rounded-full text-xs font-bold transition ${state.planView === 'month' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">${isKo ? '월 (Month)' : 'Month'}</button>
+              <button onclick="window.setPlanView('quarter')" class="px-3 py-1 rounded-full text-xs font-bold transition ${state.planView === 'quarter' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">${isKo ? '분기' : 'Quarter'}</button>
+              <button onclick="window.setPlanView('list')" class="px-3 py-1 rounded-full text-xs font-bold transition ${state.planView === 'list' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">${isKo ? '일정목록' : 'Schedule'}</button>
+            </div>
           </div>
         </div>`;
 
-      if (state.planView === "month") {
-        const yr = state.calYear;
-        const mo = state.calMonth;
-        const firstDayIdx = new Date(yr, mo - 1, 1).getDay();
-        const daysInMonth = new Date(yr, mo, 0).getDate();
-        const monthEvents = evs.filter(e => e._year === yr && e._month === mo);
-        const byDay = {};
-        monthEvents.forEach(e => { (byDay[e._day] = byDay[e._day] || []).push(e); });
+      // Quick Year/Month Jump Strip (2026 Dec + 2027 Jan..Dec)
+      const monthJumpStrip = `
+        <div class="flex items-center gap-1 overflow-x-auto scrollbar-thin pb-0.5">
+          <button onclick="window.jumpCal(2026, 12)" class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition ${yr === 2026 && mo === 12 ? 'bg-[#1A73E8] text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">2026.12</button>
+          ${Array.from({ length: 12 }, (_, i) => i + 1).map(m => `
+            <button onclick="window.jumpCal(2027, ${m})" class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition ${yr === 2027 && mo === m ? 'bg-[#1A73E8] text-white shadow-2xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${isKo ? `27년 ${m}월` : `${MONTHS_EN[m - 1]} '27`}</button>
+          `).join("")}
+        </div>`;
 
-        const cells = [];
-        for (let i = 0; i < firstDayIdx; i++) cells.push(`<div class="min-h-[82px] bg-slate-50/70 border-b border-r border-slate-100"></div>`);
-        for (let d = 1; d <= daysInMonth; d++) {
-          const dStr = `${yr}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-          const dEvs = byDay[d] || [];
-          const dow = (firstDayIdx + d - 1) % 7;
-          const isSel = state.selectedCalDate === dStr;
-          cells.push(`
-            <div onclick="window.selectCalDate('${dStr}')" class="group cursor-pointer min-h-[82px] p-1.5 sm:p-2 border-b border-r border-slate-100 transition flex flex-col ${isSel ? 'bg-emerald-50/50 ring-2 ring-inset ring-emerald-500' : 'bg-white hover:bg-slate-50'}">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-extrabold tabular-nums ${dow===0?'text-rose-500':dow===6?'text-indigo-600':'text-slate-700'}">${d}</span>
-                ${editable ? `<button onclick="event.stopPropagation(); window.openAddEventModal('${dStr}')" class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-600 text-xs font-bold">+</button>` : ""}
+      if (state.planView === "month") {
+        // Build 5 or 6 Week Rows (Sunday..Saturday) including leading/trailing days from adjacent months (exact Google Calendar layout!)
+        const firstOfMonth = new Date(yr, mo - 1, 1);
+        const startOffset = firstOfMonth.getDay(); // 0=Sun..6=Sat
+        const gridStart = new Date(yr, mo - 1, 1 - startOffset);
+        const daysInCurMonth = new Date(yr, mo, 0).getDate();
+        const totalCells = Math.ceil((startOffset + daysInCurMonth) / 7) * 7; // 35 or 42
+        const numWeeks = totalCells / 7;
+
+        const gridDays = [];
+        for (let i = 0; i < totalCells; i++) {
+          const dt = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+          const dIso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+          gridDays.push({
+            iso: dIso,
+            year: dt.getFullYear(),
+            month: dt.getMonth() + 1,
+            day: dt.getDate(),
+            dow: dt.getDay(),
+            inMonth: dt.getMonth() + 1 === mo && dt.getFullYear() === yr
+          });
+        }
+
+        // Left Sidebar Mini Calendar (exact Google Calendar left pane!)
+        const miniCellsHtml = gridDays.map(gd => {
+          const isToday = gd.iso === todayIso;
+          const isSel = state.selectedCalDate === gd.iso;
+          return `
+            <button onclick="window.selectCalDate('${gd.iso}')" class="w-7 h-7 mx-auto rounded-full flex items-center justify-center text-[11px] tabular-nums transition ${
+              isToday
+                ? 'bg-[#1A73E8] text-white font-extrabold shadow-2xs'
+                : isSel
+                  ? 'bg-[#D2E3FC] text-[#185ABC] font-extrabold'
+                  : gd.inMonth
+                    ? 'text-slate-700 hover:bg-slate-100 font-semibold'
+                    : 'text-slate-300 hover:bg-slate-50'
+            }">${gd.day}</button>`;
+        }).join("");
+
+        const myCalendarsList = [
+          { key: "ya", label: isKo ? "청년부 (Young Adults)" : "Young Adults (YA)", hex: "#8E24AA" },
+          { key: "youth", label: isKo ? "청소년부 (Youth)" : "Youth Group", hex: "#039BE5" },
+          { key: "junior", label: isKo ? "아동 2부 (초등)" : "Children 2 (Elem)", hex: "#F6BF26" },
+          { key: "children", label: isKo ? "아동 1부 (영유아·유치)" : "Children 1 (Pre-K)", hex: "#E67C73" },
+          { key: "holidays", label: isKo ? "교회절기 · 캐나다 공휴일" : "Holidays & Seasons", hex: "#0B8043" }
+        ];
+
+        // Build Week-by-Week Multi-Day Spanning Event Lanes + Timed Event Rows (like Google Calendar!)
+        const MAX_LANES = 4;
+        const weekRowsHtml = [];
+
+        for (let w = 0; w < numWeeks; w++) {
+          const weekDays = gridDays.slice(w * 7, w * 7 + 7);
+          const wStartIso = weekDays[0].iso;
+          const wEndIso = weekDays[6].iso;
+
+          // Events intersecting this week
+          const weekEvs = evs.filter(e => e._date <= wEndIso && e._endDate >= wStartIso);
+
+          // Sort: multi-day & earlier start first, longer span first
+          weekEvs.sort((a, b) => {
+            const aSpan = (a._isMultiDay || !a.startTime) ? 1 : 0;
+            const bSpan = (b._isMultiDay || !b.startTime) ? 1 : 0;
+            if (bSpan !== aSpan) return bSpan - aSpan;
+            if (a._date !== b._date) return a._date.localeCompare(b._date);
+            return (b._endDate || "").localeCompare(a._endDate || "");
+          });
+
+          // Lane allocation (0..MAX_LANES-1)
+          const lanes = Array.from({ length: MAX_LANES }, () => Array(7).fill(false));
+          const placedBars = [];
+          const overflowCounts = Array(7).fill(0);
+
+          for (const ev of weekEvs) {
+            const sCol = Math.max(0, weekDays.findIndex(d => d.iso >= ev._date));
+            let eCol = 6;
+            for (let c = 0; c < 7; c++) {
+              if (weekDays[c].iso <= ev._endDate) eCol = c;
+            }
+            // Find first free lane
+            let chosenLane = -1;
+            for (let l = 0; l < MAX_LANES; l++) {
+              let free = true;
+              for (let c = sCol; c <= eCol; c++) {
+                if (lanes[l][c]) { free = false; break; }
+              }
+              if (free) { chosenLane = l; break; }
+            }
+            if (chosenLane !== -1) {
+              for (let c = sCol; c <= eCol; c++) lanes[chosenLane][c] = true;
+              placedBars.push({
+                ev,
+                lane: chosenLane,
+                sCol,
+                eCol,
+                continuesLeft: ev._date < wStartIso,
+                continuesRight: ev._endDate > wEndIso
+              });
+            } else {
+              for (let c = sCol; c <= eCol; c++) overflowCounts[c]++;
+            }
+          }
+
+          const usedLaneCount = placedBars.reduce((mx, b) => Math.max(mx, b.lane + 1), 0);
+
+          // Render Day Header Numbers Row inside week
+          const dayHeadersHtml = weekDays.map((gd, colIdx) => {
+            const isToday = gd.iso === todayIso;
+            const isSel = state.selectedCalDate === gd.iso;
+            const showMonthName = gd.day === 1 || (w === 0 && colIdx === 0 && !gd.inMonth);
+            const dayText = showMonthName
+              ? (isKo ? `${gd.month}월 ${gd.day}일` : `${ gd.day } ${MONTHS_EN[gd.month - 1]}`)
+              : String(gd.day);
+            return `
+              <div onclick="window.selectCalDate('${gd.iso}')" class="group relative px-1.5 pt-1.5 pb-1 text-center border-r last:border-r-0 border-slate-200/80 cursor-pointer select-none ${isSel ? 'bg-sky-50/60' : ''}">
+                ${w === 0 ? `<div class="text-[10px] font-bold uppercase tracking-wider mb-0.5 ${colIdx === 0 ? 'text-rose-500' : colIdx === 6 ? 'text-indigo-500' : 'text-slate-500'}">${isKo ? L.calDaysShort[colIdx] : ['SUN','MON','TUE','WED','THU','FRI','SAT'][colIdx]}</div>` : ''}
+                <div class="inline-flex items-center justify-center ${isToday ? 'w-6 h-6 rounded-full bg-[#1A73E8] text-white font-extrabold shadow-2xs' : (gd.inMonth ? 'text-slate-800 font-semibold hover:bg-slate-100 rounded-full px-1.5 py-0.5' : 'text-slate-400 font-medium')} text-xs tabular-nums">
+                  ${dayText}
+                </div>
+                ${editable ? `<button onclick="event.stopPropagation(); window.openAddEventModal('${gd.iso}')" title="${isKo ? '이 날짜에 일정 만들기' : 'Create event'}" class="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-slate-100 hover:bg-[#1A73E8] hover:text-white text-slate-600 text-xs font-bold flex items-center justify-center transition">+</button>` : ''}
+              </div>`;
+          }).join("");
+
+          // Render Event Bars Grid Overlay using CSS 7-col grid for true multi-day horizontal bars!
+          const barsHtml = placedBars.map(b => {
+            const { ev, lane, sCol, eCol, continuesLeft, continuesRight } = b;
+            const colSpan = eCol - sCol + 1;
+            const roundCls = `${continuesLeft ? 'rounded-l-none ml-0' : 'rounded-l-md ml-1'} ${continuesRight ? 'rounded-r-none mr-0' : 'rounded-r-md mr-1'}`;
+            const isTimedSingleDay = Boolean(ev.startTime && !ev._isMultiDay && !ev.isHoliday);
+            const clickAct = ev.isHoliday ? '' : `event.stopPropagation(); window.openEventDetailModal('${ev.id}')`;
+            const notifyIcon = (ev.attendees && ev.attendees.length) ? `<span title="알림 대상 ${ev.attendees.length}명" class="shrink-0 opacity-90">✉️</span>` : "";
+
+            if (isTimedSingleDay) {
+              // Google Calendar Timed Event style: colored dot + bold time + title
+              return `
+                <button onclick="${clickAct}" style="grid-column: ${sCol + 1} / span 1; grid-row: ${lane + 1};" class="mx-1 px-1.5 py-[2px] rounded-md hover:bg-slate-100 text-left text-[11px] leading-tight truncate flex items-center gap-1 transition ${ev.done ? 'opacity-50 line-through' : ''}">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${getGcalDotColor(ev)}"></span>
+                  <span class="font-medium text-slate-500 shrink-0 tabular-nums">${esc(ev.startTime)}</span>
+                  <span class="font-bold text-slate-800 truncate">${esc(ev.title)}</span>
+                  ${notifyIcon}
+                </button>`;
+            }
+
+            // Google Calendar All-Day / Multi-Day Solid Pill Bar!
+            return `
+              <button onclick="${clickAct}" style="grid-column: ${sCol + 1} / span ${colSpan}; grid-row: ${lane + 1};" class="${roundCls} px-2 py-[3px] text-left text-[11px] font-bold leading-tight truncate flex items-center justify-between gap-1 shadow-2xs transition ${getGcalBarStyle(ev)} ${ev.done ? 'opacity-55 line-through' : ''} ${ev.isHoliday ? 'cursor-default' : 'cursor-pointer'}">
+                <span class="truncate">${ev.startTime ? `<span class="opacity-90 mr-1 tabular-nums">${esc(ev.startTime)}</span>` : ''}${esc(ev.title)}</span>
+                ${notifyIcon}
+              </button>`;
+          }).join("");
+
+          // Overflow "+N more" row
+          const hasOverflow = overflowCounts.some(c => c > 0);
+          const overflowRowHtml = hasOverflow ? `
+            <div class="grid grid-cols-7">
+              ${weekDays.map((gd, c) => `
+                <div class="px-2 pb-1 border-r last:border-r-0 border-slate-200/80">
+                  ${overflowCounts[c] > 0 ? `<button onclick="event.stopPropagation(); window.openDayAgendaModal('${gd.iso}')" class="w-full text-left text-[11px] font-extrabold text-slate-600 hover:text-[#1A73E8] hover:bg-slate-100 px-1.5 py-0.5 rounded transition">${overflowCounts[c]} ${isKo ? '개 더보기' : 'more'}</button>` : ''}
+                </div>`).join("")}
+            </div>` : "";
+
+          weekRowsHtml.push(`
+            <div class="relative border-b last:border-b-0 border-slate-200/80 min-h-[118px] sm:min-h-[132px] flex flex-col bg-white">
+              <!-- Background 7-Column Vertical Dividers (clickable to create/select date) -->
+              <div class="absolute inset-0 grid grid-cols-7 pointer-events-none">
+                ${weekDays.map(gd => `<div class="border-r last:border-r-0 border-slate-200/80 ${!gd.inMonth ? 'bg-slate-50/45' : ''} ${state.selectedCalDate === gd.iso ? 'bg-sky-50/40' : ''}"></div>`).join("")}
               </div>
-              <div class="space-y-1 overflow-hidden">
-                ${dEvs.slice(0, 3).map(ev => `
-                  <button onclick="event.stopPropagation(); window.openEventDetailModal('${ev.id}')" class="w-full text-left px-1.5 py-0.5 rounded border text-[10px] font-bold truncate flex items-center gap-1 ${ev.done ? 'opacity-50 line-through' : ''} ${DEPT_STYLES[ev.dept] || DEPT_STYLES.all}">
-                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${DEPT_DOT_COLORS[ev.dept]}"></span>
-                    <span class="truncate">${esc(ev.title)}</span>
-                  </button>`).join("")}
-                ${dEvs.length > 3 ? `<span class="text-[10px] text-slate-400 font-bold pl-1">+${dEvs.length - 3}</span>` : ""}
+
+              <!-- Day Numbers Top Strip -->
+              <div class="relative z-10 grid grid-cols-7">
+                ${dayHeadersHtml}
               </div>
+
+              <!-- Spanning Multi-Day & Single-Day Event Lanes -->
+              <div class="relative z-10 grid grid-cols-7 gap-y-1 py-0.5 flex-1 content-start" style="grid-template-rows: repeat(${Math.max(1, usedLaneCount)}, minmax(22px, auto));" onclick="window.handleWeekGridBgClick(event, ${w})">
+                ${barsHtml}
+              </div>
+
+              <!-- "+N more" Overflow Strip -->
+              <div class="relative z-10">${overflowRowHtml}</div>
             </div>`);
         }
 
-        return topBar + `
-          <div class="kb-card overflow-hidden">
-            <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <button onclick="window.shiftCalMonth(-1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-xs">◀</button>
-                <span class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold min-w-[116px] text-center tabular-nums">${isKo ? `${yr}년 ${mo}월` : `${MONTHS_EN[mo - 1]} ${yr}`}</span>
-                <button onclick="window.shiftCalMonth(1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-xs">▶</button>
-              </div>
-              <div class="flex items-center gap-1 overflow-x-auto scrollbar-thin">
-                ${Array.from({length:12},(_,i)=>i+1).map(m => `
-                  <button onclick="window.jumpCal(2027, ${m})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${yr===2027 && mo===m ? 'bg-emerald-600 text-white' : 'bg-slate-50 hover:bg-slate-100 text-slate-600'}">${monthLabel(m)}</button>
-                `).join("")}
+        // Selected Day Agenda & Quick Email Blast Bar below or in side panel
+        const selDate = state.selectedCalDate;
+        const selDayEvents = selDate
+          ? evs.filter(e => e._date <= selDate && e._endDate >= selDate)
+          : [];
+
+        return `
+          ${topToolbar}
+          ${monthJumpStrip}
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+            <!-- LEFT GOOGLE CALENDAR SIDEBAR (+ Create, Mini Month, People Notify Quick Action, My Calendars) -->
+            <div class="xl:col-span-3 space-y-3.5">
+              <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-4">
+                <!-- Google Calendar "+ Create" Floating Pill Button -->
+                <button onclick="window.openAddEventModal(state.selectedCalDate || '')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-md hover:shadow-lg text-sm font-extrabold transition">
+                  <svg class="w-5 h-5 text-[#1A73E8]" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  <span>${isKo ? '일정 만들기 (+ 이메일 알림)' : 'Create (+ Notify)'}</span>
+                </button>
+
+                <!-- Mini Month Picker -->
+                <div>
+                  <div class="flex items-center justify-between px-1 mb-2">
+                    <span class="text-xs font-extrabold text-slate-800">${headerTitle}</span>
+                    <div class="flex items-center gap-1">
+                      <button onclick="window.shiftCalMonth(-1)" class="w-6 h-6 rounded-full hover:bg-slate-100 text-slate-500 text-xs font-bold">‹</button>
+                      <button onclick="window.shiftCalMonth(1)" class="w-6 h-6 rounded-full hover:bg-slate-100 text-slate-500 text-xs font-bold">›</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-7 text-center mb-1">
+                    ${L.calDaysShort.map(wd => `<span class="text-[10px] font-bold text-slate-400">${wd}</span>`).join("")}
+                  </div>
+                  <div class="grid grid-cols-7 gap-y-0.5 text-center">
+                    ${miniCellsHtml}
+                  </div>
+                </div>
+
+                <!-- My Calendars (Department Color Checkboxes like Google Calendar!) -->
+                <div class="pt-3 border-t border-slate-100">
+                  <p class="text-xs font-extrabold text-slate-700 mb-2.5 flex items-center justify-between">
+                    <span>${isKo ? '내 캘린더 (부서 필터)' : 'My calendars'}</span>
+                    <span class="text-[10px] font-semibold text-slate-400">${evs.length}</span>
+                  </p>
+                  <div class="space-y-2">
+                    ${myCalendarsList.map(cal => {
+                      const checked = state.gcalDepts[cal.key] !== false;
+                      return `
+                        <label class="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer hover:text-slate-950 select-none">
+                          <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleGcalDept('${cal.key}')" class="sr-only" />
+                          <span class="w-4 h-4 rounded flex items-center justify-center border transition" style="background:${checked ? cal.hex : 'transparent'}; border-color:${cal.hex}">
+                            ${checked ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                          </span>
+                          <span class="truncate">${cal.label}</span>
+                        </label>`;
+                    }).join("")}
+                  </div>
+                </div>
+
+                <!-- Selected Date Details & Instant Email Trigger Box -->
+                ${selDate ? `
+                <div class="pt-3 border-t border-slate-100 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-[#1A73E8] tabular-nums">📌 ${selDate}</span>
+                    <button onclick="window.openAddEventModal('${selDate}')" class="text-[11px] font-bold text-emerald-700 hover:underline">+ ${isKo ? '추가' : 'Add'}</button>
+                  </div>
+                  ${selDayEvents.length ? selDayEvents.map(ev => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                      <p onclick="${ev.isHoliday ? '' : `window.openEventDetailModal('${ev.id}')`}" class="text-xs font-extrabold text-slate-900 ${ev.isHoliday ? '' : 'cursor-pointer hover:text-[#1A73E8]'}">${esc(ev.title)}</p>
+                      ${ev.details ? `<p class="text-[11px] text-slate-500 leading-snug">${esc(ev.details)}</p>` : ''}
+                      ${!ev.isHoliday ? `
+                        <div class="flex items-center justify-between pt-1">
+                          <button onclick="window.openEventEmailModal('${ev.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1A73E8] hover:bg-[#1557B0] text-white text-[11px] font-bold transition">
+                            ✉️ ${isKo ? '대상자 이메일 알림' : 'Email Attendees'}
+                          </button>
+                          <button onclick="window.openEventDetailModal('${ev.id}')" class="text-[11px] font-bold text-slate-500 hover:text-slate-900">${isKo ? '수정 ›' : 'Edit ›'}</button>
+                        </div>` : ''}
+                    </div>`).join("") : `<p class="text-[11px] text-slate-400 py-2">${L.noEventsDay}</p>`}
+                </div>` : ''}
               </div>
             </div>
-            <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-100 text-center">
-              ${L.calDaysShort.map((wd, i) => `<div class="py-2 text-[11px] font-extrabold ${i===0?'text-rose-500':i===6?'text-indigo-600':'text-slate-500'}">${wd}</div>`).join("")}
+
+            <!-- MAIN GOOGLE CALENDAR 7-COLUMN MONTH GRID -->
+            <div class="xl:col-span-9 bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+              ${weekRowsHtml.join("")}
             </div>
-            <div class="grid grid-cols-7 border-l border-slate-100">${cells.join("")}</div>
-          </div>`;
+          </div>
+        `;
       }
 
       if (state.planView === "quarter") {
@@ -1808,9 +2167,10 @@
           { name: isKo ? "3분기 (7–9월) · 여름 수련회 & VBS" : "Q3 (Jul–Sep)", months: [7,8,9] },
           { name: isKo ? "4분기 (10–12월) · 추수감사 & 성탄" : "Q4 (Oct–Dec)", months: [10,11,12] }
         ];
-        return topBar + `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        const nonHolidayEvs = evs.filter(e => !e.isHoliday);
+        return topToolbar + monthJumpStrip + `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           ${quarters.map(q => {
-            const qEvs = evs.filter(e => q.months.includes(e._month));
+            const qEvs = nonHolidayEvs.filter(e => q.months.includes(e._month));
             return `
               <div class="kb-card overflow-hidden flex flex-col">
                 <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
@@ -1823,15 +2183,16 @@
         </div>`;
       }
 
-      // Monthly List
-      return topBar + `<div class="space-y-4">
+      // Schedule / Monthly List View
+      const nonHolidayEvs = evs.filter(e => !e.isHoliday);
+      return topToolbar + monthJumpStrip + `<div class="space-y-4">
         ${Array.from({length: 12}, (_, i) => i + 1).map(m => {
-          const mEvs = evs.filter(e => e._month === m);
+          const mEvs = nonHolidayEvs.filter(e => e._month === m);
           if (!mEvs.length) return "";
           return `
             <div class="kb-card p-5">
               <div class="flex items-center gap-2 mb-3">
-                <span class="px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-bold">${monthLabel(m)} 2027</span>
+                <span class="px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-bold">${monthLabel(m)} ${yr}</span>
                 <span class="text-xs text-slate-400 tabular-nums">${mEvs.length}</span>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${mEvs.map(renderEventCard).join("")}</div>
@@ -1842,27 +2203,33 @@
 
     function renderEventCard(e) {
       const L = t();
+      const isKo = state.lang === "ko";
       const editable = canEditSchedule();
-      const dateBadge = state.lang === "ko" ? `${e._month}월 ${e._day}일` : `${MONTHS_EN[e._month - 1]} ${e._day}`;
+      const dateBadge = e._isMultiDay
+        ? `${e._date.slice(5)} ~ ${e._endDate.slice(5)}`
+        : (isKo ? `${e._month}월 ${e._day}일` : `${MONTHS_EN[e._month - 1]} ${e._day}`);
+      const attCount = Array.isArray(e.attendees) ? e.attendees.length : 0;
       return `
-        <div class="p-3.5 rounded-2xl border ${e.done ? 'bg-slate-50 border-slate-100 opacity-65' : 'bg-white border-slate-200/80 hover:border-emerald-300'} transition flex items-start gap-3">
-          <input type="checkbox" ${e.done ? "checked" : ""} ${editable ? "" : "disabled"} onchange="window.toggleEvent('${e.id}', ${!e.done})" class="mt-1 w-4 h-4 rounded accent-emerald-600 ${editable ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}" />
+        <div class="p-3.5 rounded-2xl border ${e.done ? 'bg-slate-50 border-slate-100 opacity-65' : 'bg-white border-slate-200/80 hover:border-sky-300'} transition flex items-start gap-3">
+          <input type="checkbox" ${e.done ? "checked" : ""} ${editable ? "" : "disabled"} onchange="window.toggleEvent('${e.id}', ${!e.done})" class="mt-1 w-4 h-4 rounded accent-[#1A73E8] ${editable ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}" />
           <div onclick="window.openEventDetailModal('${e.id}')" class="min-w-0 flex-1 cursor-pointer">
             <div class="flex flex-wrap items-center gap-1.5 mb-1">
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 tabular-nums">${dateBadge}</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${getGcalBarStyle(e)} tabular-nums">${dateBadge}${e.startTime ? ` · ${esc(e.startTime)}` : ''}</span>
               <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">
-                <span class="w-1.5 h-1.5 rounded-full ${DEPT_DOT_COLORS[e.dept]}"></span>${L.deptShort[e.dept]}
+                ${L.deptShort[e.dept] || e.dept}
               </span>
-              <span class="text-[10px] text-slate-400">${esc(e.category || "")}</span>
-              ${e.updatedBy ? `<span class="text-[10px] text-slate-400">· ${esc(e.updatedBy)}</span>` : ""}
+              ${attCount ? `<span class="text-[10px] font-bold text-[#1A73E8] bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200">✉️ ${attCount}명</span>` : ''}
             </div>
             <p class="text-[13px] font-bold ${e.done ? 'line-through text-slate-400' : 'text-slate-900'}">${esc(e.title)}</p>
             ${e.details ? `<p class="text-xs text-slate-500 mt-0.5 leading-relaxed">${esc(e.details)}</p>` : ""}
           </div>
-          ${editable ? `
-            <button onclick="window.openEventDetailModal('${e.id}')" title="일정 수정" class="text-slate-400 hover:text-emerald-700 text-xs p-1">✎</button>
-            <button onclick="window.deleteEvent('${e.id}')" title="일정 삭제" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>
-          ` : ""}
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button onclick="window.openEventEmailModal('${e.id}')" title="${isKo ? '해당 인원에게 이메일 알림 보내기' : 'Email Notification'}" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-[#1A73E8] text-[#1A73E8] hover:text-white text-xs font-bold transition">✉️</button>
+            ${editable ? `
+              <button onclick="window.openEventDetailModal('${e.id}')" title="일정 수정" class="text-slate-400 hover:text-[#1A73E8] text-xs p-1">✎</button>
+              <button onclick="window.deleteEvent('${e.id}')" title="일정 삭제" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>
+            ` : ""}
+          </div>
         </div>`;
     }
 
@@ -2800,6 +3167,102 @@
       m.innerHTML = "";
     };
 
+    // --- ATTENDEE & EMAIL NOTIFICATION HELPERS ---
+    const GCAL_COLOR_CHOICES = [
+      { label: "기본(부서색)", cls: "", swatch: "#1A73E8" },
+      { label: "코랄 레드", cls: "bg-[#E67C73] hover:bg-[#D66960] text-white", swatch: "#E67C73" },
+      { label: "수련회 오렌지", cls: "bg-[#F4511E] hover:bg-[#D94315] text-white", swatch: "#F4511E" },
+      { label: "골드 옐로우", cls: "bg-[#F6BF26] hover:bg-[#E0AB15] text-slate-900", swatch: "#F6BF26" },
+      { label: "바질 그린", cls: "bg-[#0B8043] hover:bg-[#096936] text-white", swatch: "#0B8043" },
+      { label: "피콕 블루", cls: "bg-[#039BE5] hover:bg-[#0284C7] text-white", swatch: "#039BE5" },
+      { label: "그레이프 퍼플", cls: "bg-[#8E24AA] hover:bg-[#7B1FA2] text-white", swatch: "#8E24AA" },
+      { label: "차콜 그레이", cls: "bg-[#616161] hover:bg-[#424242] text-white", swatch: "#616161" }
+    ];
+
+    function getMembersWithEmail() {
+      const pool = state.members.length ? state.members : SEED_MEMBERS;
+      return pool.filter(m => m.email && m.email.includes("@"));
+    }
+
+    function renderAttendeePickerHTML(prefix, selectedDept, preselectedAttendees = []) {
+      const isKo = state.lang === "ko";
+      const allWithEmail = getMembersWithEmail();
+      const selectedEmails = new Set((preselectedAttendees || []).map(a => (a.email || "").toLowerCase()));
+
+      return `
+        <div class="p-3.5 rounded-2xl bg-sky-50/60 border border-sky-200/90 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+              <span>👥</span>
+              <span>${isKo ? '일정 해당 인원 · 이메일 알림 대상자' : 'Event Attendees & Email Recipients'}</span>
+            </span>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" onclick="window.quickSelectAttendees('${prefix}', 'dept')" class="px-2 py-0.5 rounded-lg bg-white hover:bg-[#1A73E8] hover:text-white border border-sky-200 text-[10px] font-bold text-[#1A73E8] transition">${isKo ? '해당 부서 전체' : 'Dept All'}</button>
+              <button type="button" onclick="window.quickSelectAttendees('${prefix}', 'leaders')" class="px-2 py-0.5 rounded-lg bg-white hover:bg-[#1A73E8] hover:text-white border border-sky-200 text-[10px] font-bold text-[#1A73E8] transition">${isKo ? '리더·임원진' : 'Leaders'}</button>
+              <button type="button" onclick="window.quickSelectAttendees('${prefix}', 'all')" class="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-800 hover:text-white border border-slate-200 text-[10px] font-bold text-slate-600 transition">${isKo ? '전체 선택' : 'All'}</button>
+              <button type="button" onclick="window.quickSelectAttendees('${prefix}', 'none')" class="px-2 py-0.5 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-[10px] font-bold text-slate-400 hover:text-rose-600 transition">${isKo ? '해제' : 'Clear'}</button>
+            </div>
+          </div>
+
+          <div id="${prefix}-attendee-list" class="max-h-36 overflow-y-auto scrollbar-thin grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
+            ${allWithEmail.map(m => {
+              const em = m.email.trim();
+              const isChk = selectedEmails.has(em.toLowerCase());
+              const isLeader = /leader|director|coordinator|captain|부서장|교사/i.test(`${m.group || ""} ${m.role || ""}`);
+              return `
+                <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200/80 hover:border-[#1A73E8] text-[11px] cursor-pointer select-none">
+                  <input type="checkbox" class="${prefix}-att-chk w-3.5 h-3.5 rounded accent-[#1A73E8]"
+                    data-name="${esc(m.name)}"
+                    data-email="${esc(em)}"
+                    data-dept="${esc(m.dept || 'all')}"
+                    data-leader="${isLeader ? '1' : '0'}"
+                    ${isChk ? 'checked' : ''} />
+                  <span class="min-w-0 flex-1 truncate">
+                    <b class="text-slate-800">${esc(m.name)}</b>
+                    <span class="text-[10px] text-slate-400 ml-1">(${t().deptShort[m.dept] || m.dept})</span>
+                  </span>
+                </label>`;
+            }).join("")}
+          </div>
+
+          <input id="${prefix}-extra-emails" type="text" placeholder="${isKo ? '추가 이메일 직접 입력 (쉼표로 구분: pastor@wearechurch.ca, ...)' : 'Extra emails (comma-separated)...'}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1A73E8]" />
+        </div>`;
+    }
+
+    window.quickSelectAttendees = (prefix, mode) => {
+      const deptEl = document.getElementById(prefix === "ev" ? "ev-dept" : "ed-dept");
+      const curDept = deptEl ? deptEl.value : "ya";
+      document.querySelectorAll(`.${prefix}-att-chk`).forEach(chk => {
+        if (mode === "all") chk.checked = true;
+        else if (mode === "none") chk.checked = false;
+        else if (mode === "dept") chk.checked = (chk.dataset.dept === curDept || chk.dataset.email.toLowerCase() === PRIMARY_ADMIN_EMAIL);
+        else if (mode === "leaders") chk.checked = (chk.dataset.leader === "1");
+      });
+    };
+
+    function collectPickedAttendees(prefix) {
+      const list = [];
+      const seen = new Set();
+      document.querySelectorAll(`.${prefix}-att-chk:checked`).forEach(chk => {
+        const em = (chk.dataset.email || "").trim();
+        if (em && !seen.has(em.toLowerCase())) {
+          seen.add(em.toLowerCase());
+          list.push({ name: chk.dataset.name || em.split("@")[0], email: em, dept: chk.dataset.dept || "" });
+        }
+      });
+      const extraRaw = (document.getElementById(`${prefix}-extra-emails`)?.value || "").trim();
+      if (extraRaw) {
+        extraRaw.split(/[,;\s]+/).forEach(tok => {
+          const em = tok.trim();
+          if (em.includes("@") && !seen.has(em.toLowerCase())) {
+            seen.add(em.toLowerCase());
+            list.push({ name: em.split("@")[0], email: em, dept: "custom" });
+          }
+        });
+      }
+      return list;
+    }
+
     window.openEventDetailModal = (id) => {
       if (!requireScheduleAccess()) return;
       const ev = enrichedEvents(state.events).find(x => x.id === id);
@@ -2807,78 +3270,156 @@
       const isKo = state.lang === "ko";
       const m = document.getElementById("modal-root");
       const curCat = ev.category || "Worship";
+      const curColor = ev.colorTag || "";
+      const existingAtt = Array.isArray(ev.attendees) ? ev.attendees : [];
 
-      // Collaborative Schedule Edit Modal (Open to All Signed-In Group Leaders & Members)
       m.innerHTML = `
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-          <div class="flex items-center justify-between mb-3">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-start justify-between gap-3 mb-3 pb-3 border-b border-slate-100">
             <div>
-              <h3 class="text-base font-extrabold text-slate-900">🗓️ ${isKo ? '일정 상세 · 수정' : 'View & Edit Schedule'}</h3>
-              ${ev.updatedBy ? `<p class="text-[11px] text-slate-400 mt-0.5">${isKo ? '최근 작성/수정:' : 'Updated by:'} ${esc(ev.updatedBy)}</p>` : ""}
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 text-[#1A73E8] border border-sky-200 text-[10px] font-extrabold mb-1">GOOGLE CALENDAR STYLE EVENT</span>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">🗓️ ${isKo ? '일정 상세 · 수정 & 이메일 알림' : 'Edit Event & Email Alerts'}</h3>
+              ${ev.updatedBy ? `<p class="text-[11px] text-slate-400 mt-0.5">${isKo ? '최근 업데이트:' : 'Updated by:'} ${esc(ev.updatedBy)}${ev.lastNotifiedAt ? ` · ✉️ 최근 알림 발송됨` : ''}</p>` : ""}
             </div>
-            <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-800">✕</button>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
           </div>
+
           <form id="edit-ev-form" class="space-y-3">
-            <div class="grid grid-cols-2 gap-3">
-              <select id="ed-dept" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
-                <option value="children" ${ev.dept === 'children' ? 'selected' : ''}>아동 1부</option>
-                <option value="junior" ${ev.dept === 'junior' ? 'selected' : ''}>아동 2부</option>
-                <option value="youth" ${ev.dept === 'youth' ? 'selected' : ''}>청소년부</option>
-                <option value="ya" ${ev.dept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
-              </select>
-              <input id="ed-date" type="date" value="${ev._date}" required class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+            <input id="ed-title" required value="${esc(ev.title)}" placeholder="${isKo ? '일정 제목 입력' : 'Add title'}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm sm:text-base font-extrabold focus:outline-none focus:ring-2 focus:ring-[#1A73E8]" />
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="col-span-1 sm:col-span-2">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '담당 부서' : 'Department'}</label>
+                <select id="ed-dept" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold">
+                  <option value="children" ${ev.dept === 'children' ? 'selected' : ''}>아동 1부</option>
+                  <option value="junior" ${ev.dept === 'junior' ? 'selected' : ''}>아동 2부</option>
+                  <option value="youth" ${ev.dept === 'youth' ? 'selected' : ''}>청소년부</option>
+                  <option value="ya" ${ev.dept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+                </select>
+              </div>
+              <div class="col-span-1 sm:col-span-2">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '카테고리' : 'Category'}</label>
+                <select id="ed-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold">
+                  <option value="Worship" ${curCat === 'Worship' ? 'selected' : ''}>Worship / 예배</option>
+                  <option value="Fellowship" ${curCat === 'Fellowship' ? 'selected' : ''}>Fellowship / 친교·모임</option>
+                  <option value="Retreat" ${curCat === 'Retreat' ? 'selected' : ''}>Retreat &amp; VBS / 수련회</option>
+                  <option value="Outreach" ${curCat === 'Outreach' ? 'selected' : ''}>Outreach / 섬김·선교</option>
+                  <option value="Admin" ${curCat === 'Admin' ? 'selected' : ''}>Admin / 리더·교사회의</option>
+                </select>
+              </div>
             </div>
-            <select id="ed-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
-              <option value="Worship" ${curCat === 'Worship' ? 'selected' : ''}>Worship / 예배</option>
-              <option value="Fellowship" ${curCat === 'Fellowship' ? 'selected' : ''}>Fellowship / 친교·모임</option>
-              <option value="Retreat" ${curCat === 'Retreat' ? 'selected' : ''}>Retreat &amp; VBS / 수련회</option>
-              <option value="Outreach" ${curCat === 'Outreach' ? 'selected' : ''}>Outreach / 섬김·선교</option>
-              <option value="Admin" ${curCat === 'Admin' ? 'selected' : ''}>Admin / 리더·교사회의</option>
-            </select>
-            <input id="ed-title" required value="${esc(ev.title)}" placeholder="${isKo ? '일정 제목' : 'Event Title'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
-            <textarea id="ed-details" rows="3" placeholder="${isKo ? '장소, 시간, 담당 리더, 준비물 등 소통 메모' : 'Location, time, leader in charge, notes...'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">${esc(ev.details || "")}</textarea>
-            <div class="flex flex-col gap-2 pt-1">
-              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                <input id="ed-done" type="checkbox" ${ev.done ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
-                <span>${isKo ? '완료된 일정으로 표시' : 'Mark as completed'}</span>
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 cursor-pointer">
-                <input id="ed-web-public" type="checkbox" ${ev.webPublic !== false ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
-                <span>🌐 ${isKo ? '교회 홈페이지(wearechurch.ca) 위젯에 일정 공개' : 'Publish to wearechurch.ca schedule widget'}</span>
+
+            <!-- Start Date ~ End Date (Multi-day horizontal bar support!) + Time + Location -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '시작일' : 'Start Date'}</label>
+                <input id="ed-date" type="date" value="${ev._date}" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '종료일 (연속일정)' : 'End Date'}</label>
+                <input id="ed-end-date" type="date" value="${ev._endDate || ev._date}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '시작 시간 (선택)' : 'Start Time'}</label>
+                <input id="ed-time" type="text" value="${esc(ev.startTime || '')}" placeholder="예: 1:30pm" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '장소' : 'Location'}</label>
+                <input id="ed-location" type="text" value="${esc(ev.location || '')}" placeholder="${isKo ? '본당 / 교육관' : 'Room'}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs" />
+              </div>
+            </div>
+
+            <!-- Google Calendar Bar Color Swatches -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold text-slate-500">${isKo ? '캘린더 막대 색상:' : 'Bar Color:'}</span>
+              <input type="hidden" id="ed-color-tag" value="${esc(curColor)}" />
+              ${GCAL_COLOR_CHOICES.map(c => `
+                <button type="button" onclick="document.getElementById('ed-color-tag').value='${c.cls}'; document.querySelectorAll('.ed-swatch-btn').forEach(b=>b.classList.remove('ring-2','ring-slate-900')); this.classList.add('ring-2','ring-slate-900');" title="${c.label}" class="ed-swatch-btn w-5 h-5 rounded-full border border-white shadow-xs transition ${curColor === c.cls ? 'ring-2 ring-slate-900 scale-110' : ''}" style="background:${c.swatch}"></button>
+              `).join("")}
+            </div>
+
+            <textarea id="ed-details" rows="2" placeholder="${isKo ? '상세 내용, 준비물, 담당 역할 메모...' : 'Notes, agenda, preparation...'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm">${esc(ev.details || "")}</textarea>
+
+            <!-- Attendee Picker for Targeted Email Notifications -->
+            ${renderAttendeePickerHTML("ed", ev.dept, existingAtt)}
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input id="ed-done" type="checkbox" ${ev.done ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
+                  <span>${isKo ? '완료 표시' : 'Completed'}</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 cursor-pointer">
+                  <input id="ed-web-public" type="checkbox" ${ev.webPublic !== false ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600" />
+                  <span>🌐 ${isKo ? 'wearechurch.ca 공개' : 'Public on Website'}</span>
+                </label>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1A73E8] cursor-pointer">
+                <input id="ed-send-email-now" type="checkbox" class="w-4 h-4 rounded accent-[#1A73E8]" />
+                <span>✉️ ${isKo ? '저장 후 선택 인원에게 이메일 알림 발송' : 'Send email alert on save'}</span>
               </label>
             </div>
-            <div class="flex items-center justify-between pt-3 border-t border-slate-100">
-              <button type="button" onclick="window.closeModal(); window.deleteEvent('${ev.id}')" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">${isKo ? '일정 삭제' : 'Delete'}</button>
-              <div class="flex gap-2">
-                <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">${isKo ? '변경 저장' : 'Save'}</button>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="window.closeModal(); window.deleteEvent('${ev.id}')" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50">${isKo ? '삭제' : 'Delete'}</button>
+                <button type="button" onclick="window.openGoogleCalAddLink('${ev.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">📅 ${isKo ? '내 구글캘린더에 추가 ↗' : 'Add to Google Cal ↗'}</button>
+              </div>
+              <div class="flex items-center gap-2 ml-auto">
+                <button type="button" onclick="window.saveAndOpenEmailModal('${ev.id}')" class="px-3.5 py-2 rounded-xl bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-extrabold shadow-2xs transition">
+                  ✉️ ${isKo ? '이메일 알림 보내기' : 'Notify by Email'}
+                </button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">${isKo ? '저장' : 'Save'}</button>
               </div>
             </div>
           </form>
         </div>`;
       m.classList.remove("hidden");
+
       document.getElementById("edit-ev-form").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const rawPrev = state.events.find(x => x.id === ev.id);
-        const bk = rawPrev ? await recordBackup("edu_events", ev.id, "edit", rawPrev.title, rawPrev) : null;
-        const dVal = document.getElementById("ed-date").value;
-        const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
-        await updateDoc(doc(db, "edu_events", ev.id), {
-          dept: document.getElementById("ed-dept").value,
-          date: dVal,
-          year: Number(dVal.slice(0, 4)),
-          month: Number(dVal.slice(5, 7)),
-          category: document.getElementById("ed-cat").value,
-          title: document.getElementById("ed-title").value.trim(),
-          details: document.getElementById("ed-details").value.trim(),
-          done: document.getElementById("ed-done").checked,
-          webPublic: document.getElementById("ed-web-public").checked,
-          updatedBy: actorName,
-          updatedAt: Date.now()
-        });
+        const sendAfter = document.getElementById("ed-send-email-now").checked;
+        await persistEditedEvent(ev.id);
         window.closeModal();
-        showToast(isKo ? "일정이 수정되었습니다." : "Schedule updated.", bk ? () => undoScheduleBackup(bk, ev.id) : null);
+        if (sendAfter) {
+          setTimeout(() => window.openEventEmailModal(ev.id), 200);
+        }
       });
+    };
+
+    async function persistEditedEvent(evId) {
+      const isKo = state.lang === "ko";
+      const rawPrev = state.events.find(x => x.id === evId);
+      const bk = rawPrev ? await recordBackup("edu_events", evId, "edit", rawPrev.title, rawPrev) : null;
+      const dVal = document.getElementById("ed-date").value;
+      const endVal = document.getElementById("ed-end-date").value || dVal;
+      const attendees = collectPickedAttendees("ed");
+      const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
+      await updateDoc(doc(db, "edu_events", evId), {
+        dept: document.getElementById("ed-dept").value,
+        date: dVal,
+        endDate: endVal >= dVal ? endVal : dVal,
+        startTime: document.getElementById("ed-time").value.trim(),
+        location: document.getElementById("ed-location").value.trim(),
+        colorTag: document.getElementById("ed-color-tag").value,
+        year: Number(dVal.slice(0, 4)),
+        month: Number(dVal.slice(5, 7)),
+        category: document.getElementById("ed-cat").value,
+        title: document.getElementById("ed-title").value.trim(),
+        details: document.getElementById("ed-details").value.trim(),
+        attendees,
+        done: document.getElementById("ed-done").checked,
+        webPublic: document.getElementById("ed-web-public").checked,
+        updatedBy: actorName,
+        updatedAt: Date.now()
+      });
+      showToast(isKo ? "일정이 저장되었습니다." : "Schedule saved.", bk ? () => undoScheduleBackup(bk, evId) : null);
+    }
+
+    window.saveAndOpenEmailModal = async (evId) => {
+      await persistEditedEvent(evId);
+      window.closeModal();
+      setTimeout(() => window.openEventEmailModal(evId), 180);
     };
 
     window.openAddEventModal = (prefillDate = "") => {
@@ -2888,67 +3429,137 @@
       const fallbackDate = `${state.calYear}-${String(state.calMonth).padStart(2, "0")}-01`;
       const initDate = (typeof prefillDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(prefillDate)) ? prefillDate : (state.selectedCalDate || fallbackDate);
 
+      // Pre-select department members by default so email notification is effortless!
+      const defaultDeptAttendees = getMembersWithEmail().filter(m => m.dept === defaultDept);
+
       const m = document.getElementById("modal-root");
       m.innerHTML = `
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-base font-extrabold text-slate-900">🗓️ ${t().addEvent}</h3>
-            <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-800">✕</button>
-          </div>
-          <form id="add-ev-form" class="space-y-3">
-            <div class="grid grid-cols-2 gap-3">
-              <select id="ev-dept" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
-                <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>아동 1부</option>
-                <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>아동 2부</option>
-                <option value="youth" ${defaultDept === 'youth' ? 'selected' : ''}>청소년부</option>
-                <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
-              </select>
-              <input id="ev-date" type="date" value="${initDate}" required class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-start justify-between gap-3 mb-3 pb-3 border-b border-slate-100">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 text-[#1A73E8] border border-sky-200 text-[10px] font-extrabold mb-1">NEW SCHEDULE &amp; EMAIL INVITE</span>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">🗓️ ${isKo ? '새 일정 만들기 & 대상자 이메일 알림' : 'Create Event & Notify People'}</h3>
             </div>
-            <select id="ev-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm">
-              <option value="Worship">Worship / 예배</option>
-              <option value="Fellowship">Fellowship / 친교·모임</option>
-              <option value="Retreat">Retreat &amp; VBS / 수련회</option>
-              <option value="Outreach">Outreach / 섬김·선교</option>
-              <option value="Admin">Admin / 리더·교사회의</option>
-            </select>
-            <input id="ev-title" required placeholder="${isKo ? '일정 제목 (예: 청년부 소그룹 리더 모임)' : 'Event Title'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
-            <textarea id="ev-details" rows="2" placeholder="${isKo ? '장소, 시간, 담당 리더 등 소통 내용' : 'Location, time, leader in charge...'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm"></textarea>
-            <label class="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 cursor-pointer">
-              <input id="ev-web-public" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
-              <span>🌐 ${isKo ? '교회 홈페이지(wearechurch.ca) 위젯에도 함께 공개' : 'Publish to wearechurch.ca widget'}</span>
-            </label>
-            <div class="flex justify-end gap-2 pt-2">
-              <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">${isKo ? '일정 등록' : 'Save'}</button>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+
+          <form id="add-ev-form" class="space-y-3">
+            <input id="ev-title" required placeholder="${isKo ? '일정 제목 (예: 청년부 겨울 수련회 / 교사 회의)' : 'Add title'}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm sm:text-base font-extrabold focus:outline-none focus:ring-2 focus:ring-[#1A73E8]" />
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '담당 부서' : 'Department'}</label>
+                <select id="ev-dept" onchange="window.quickSelectAttendees('ev', 'dept')" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold">
+                  <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>아동 1부</option>
+                  <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>아동 2부</option>
+                  <option value="youth" ${defaultDept === 'youth' ? 'selected' : ''}>청소년부</option>
+                  <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '카테고리' : 'Category'}</label>
+                <select id="ev-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold">
+                  <option value="Worship">Worship / 예배</option>
+                  <option value="Fellowship">Fellowship / 친교·모임</option>
+                  <option value="Retreat">Retreat &amp; VBS / 수련회</option>
+                  <option value="Outreach">Outreach / 섬김·선교</option>
+                  <option value="Admin">Admin / 리더·교사회의</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '시작일' : 'Start Date'}</label>
+                <input id="ev-date" type="date" value="${initDate}" onchange="const ed=document.getElementById('ev-end-date'); if(ed && ed.value < this.value) ed.value=this.value;" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '종료일 (연속 막대)' : 'End Date'}</label>
+                <input id="ev-end-date" type="date" value="${initDate}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '시간 (선택)' : 'Time'}</label>
+                <input id="ev-time" type="text" placeholder="예: 1:30pm" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">${isKo ? '장소' : 'Location'}</label>
+                <input id="ev-location" type="text" placeholder="${isKo ? '본당 / 청년부실' : 'Room'}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs" />
+              </div>
+            </div>
+
+            <!-- Google Calendar Bar Color Swatches -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold text-slate-500">${isKo ? '캘린더 막대 색상:' : 'Bar Color:'}</span>
+              <input type="hidden" id="ev-color-tag" value="" />
+              ${GCAL_COLOR_CHOICES.map((c, idx) => `
+                <button type="button" onclick="document.getElementById('ev-color-tag').value='${c.cls}'; document.querySelectorAll('.ev-swatch-btn').forEach(b=>b.classList.remove('ring-2','ring-slate-900')); this.classList.add('ring-2','ring-slate-900');" title="${c.label}" class="ev-swatch-btn w-5 h-5 rounded-full border border-white shadow-xs transition ${idx === 0 ? 'ring-2 ring-slate-900 scale-110' : ''}" style="background:${c.swatch}"></button>
+              `).join("")}
+            </div>
+
+            <textarea id="ev-details" rows="2" placeholder="${isKo ? '장소, 준비물, 사역 내용 등 (이메일 본문에 함께 포함됩니다)' : 'Location, details, notes (included in email notification)...'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm"></textarea>
+
+            <!-- Attendee Picker -->
+            ${renderAttendeePickerHTML("ev", defaultDept, defaultDeptAttendees)}
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label class="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 cursor-pointer">
+                <input id="ev-web-public" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
+                <span>🌐 ${isKo ? '교회 홈페이지(wearechurch.ca) 위젯에도 공개' : 'Publish to wearechurch.ca'}</span>
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs font-extrabold text-[#1A73E8] cursor-pointer">
+                <input id="ev-send-email" type="checkbox" checked class="w-4 h-4 rounded accent-[#1A73E8]" />
+                <span>✉️ ${isKo ? '등록 즉시 해당 인원에게 이메일 알림 발송' : 'Send email notification immediately'}</span>
+              </label>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-extrabold shadow-sm transition">
+                ✓ ${isKo ? '일정 저장 & 알림 진행' : 'Save & Notify'}
+              </button>
             </div>
           </form>
         </div>`;
       m.classList.remove("hidden");
+
       document.getElementById("add-ev-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const dVal = document.getElementById("ev-date").value;
+        const endVal = document.getElementById("ev-end-date").value || dVal;
         const yr = Number(dVal.slice(0, 4));
         const mo = Number(dVal.slice(5, 7));
+        const attendees = collectPickedAttendees("ev");
+        const sendEmailNow = document.getElementById("ev-send-email").checked;
         const actorName = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
-        await addDoc(collection(db, "edu_events"), {
+
+        const docRef = await addDoc(collection(db, "edu_events"), {
           dept: document.getElementById("ev-dept").value,
           date: dVal,
+          endDate: endVal >= dVal ? endVal : dVal,
+          startTime: document.getElementById("ev-time").value.trim(),
+          location: document.getElementById("ev-location").value.trim(),
+          colorTag: document.getElementById("ev-color-tag").value,
           year: yr,
           month: mo,
           category: document.getElementById("ev-cat").value,
           title: document.getElementById("ev-title").value.trim(),
           details: document.getElementById("ev-details").value.trim(),
+          attendees,
           done: false,
           webPublic: document.getElementById("ev-web-public").checked,
           updatedBy: actorName,
           updatedAt: Date.now()
         });
+
         state.calYear = yr;
         state.calMonth = mo;
         state.selectedCalDate = dVal;
         window.closeModal();
-        showToast(isKo ? "새 일정이 등록되어 전체 리더들과 공유되었습니다!" : "Schedule added and shared with the team!");
+        showToast(isKo ? "✓ 새 일정이 캘린더에 등록되었습니다!" : "✓ Event added to calendar!");
+
+        if (sendEmailNow && attendees.length > 0) {
+          setTimeout(() => window.openEventEmailModal(docRef.id), 250);
+        }
       });
     };
 
@@ -4617,6 +5228,379 @@
           </div>
         </div>`;
       m.classList.remove("hidden");
+    };
+
+
+    // =========================================================================
+    // GOOGLE CALENDAR NAVIGATION & EMAIL NOTIFICATION DISPATCH SYSTEM
+    // =========================================================================
+    window.goCalToday = () => {
+      const nowTor = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Toronto" }));
+      state.calYear = nowTor.getFullYear();
+      state.calMonth = nowTor.getMonth() + 1;
+      state.selectedCalDate = nowTor.toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+      renderMain();
+    };
+
+    window.toggleGcalDept = (key) => {
+      state.gcalDepts[key] = state.gcalDepts[key] === false ? true : false;
+      renderMain();
+    };
+
+    window.setGcalSearch = (val) => {
+      state.gcalSearch = val;
+      renderMain();
+    };
+
+    window.handleWeekGridBgClick = (event, weekIdx) => {
+      if (event.target !== event.currentTarget) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const col = Math.min(6, Math.max(0, Math.floor(((event.clientX - rect.left) / rect.width) * 7)));
+      const firstOfMonth = new Date(state.calYear, state.calMonth - 1, 1);
+      const gridStart = new Date(state.calYear, state.calMonth - 1, 1 - firstOfMonth.getDay());
+      const dt = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + weekIdx * 7 + col);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      state.selectedCalDate = iso;
+      renderMain();
+    };
+
+    // "+N more" Day Popover Modal (like Google Calendar day expansion)
+    window.openDayAgendaModal = (dateIso) => {
+      const isKo = state.lang === "ko";
+      const L = t();
+      const yr = Number(dateIso.slice(0, 4));
+      const allEvs = [...enrichedEvents(state.events), ...(state.gcalDepts.holidays ? getOntarioChurchHolidays(yr) : [])]
+        .filter(e => e._date <= dateIso && e._endDate >= dateIso);
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+          <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+            <div>
+              <p class="text-[11px] font-bold text-[#1A73E8] uppercase">DAILY SCHEDULE</p>
+              <h3 class="text-base font-extrabold text-slate-900 tabular-nums">${dateIso} (${allEvs.length})</h3>
+            </div>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+          <div class="space-y-2 max-h-[60vh] overflow-y-auto scrollbar-thin">
+            ${allEvs.map(ev => `
+              <div class="p-3 rounded-2xl border border-slate-200/80 bg-slate-50 flex items-center justify-between gap-2">
+                <div onclick="${ev.isHoliday ? '' : `window.closeModal(); window.openEventDetailModal('${ev.id}')`}" class="min-w-0 flex-1 ${ev.isHoliday ? '' : 'cursor-pointer'}">
+                  <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded ${getGcalBarStyle(ev)} mb-1">${ev.isHoliday ? '공휴일·절기' : (L.deptShort[ev.dept] || ev.dept)}</span>
+                  <p class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${esc(ev.title)}</p>
+                  ${ev.details ? `<p class="text-[11px] text-slate-500 truncate">${esc(ev.details)}</p>` : ''}
+                </div>
+                ${!ev.isHoliday ? `<button onclick="window.closeModal(); window.openEventEmailModal('${ev.id}')" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-[#1A73E8] text-white text-[11px] font-bold">✉️ 알림</button>` : ''}
+              </div>`).join("")}
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between">
+            <button onclick="window.closeModal(); window.openAddEventModal('${dateIso}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">+ ${isKo ? '이 날 일정 추가' : 'Add Event'}</button>
+            <button onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '닫기' : 'Close'}</button>
+          </div>
+        </div>`;
+      m.classList.remove("hidden");
+    };
+
+    // Build Google Calendar Template URL (Supports `&add=email1,email2` which automatically emails Google Calendar Invites to all guests!)
+    function buildGoogleCalendarUrl(ev, recipientEmails = []) {
+      const sClean = (ev._date || "2027-01-01").replace(/-/g, "");
+      const endPlusOne = addDaysStr(ev._endDate || ev._date, 1).replace(/-/g, "");
+      const datesParam = `${sClean}/${endPlusOne}`;
+      const detailsText = `${ev.details || ""}\n\n— 우리는교회 교육부 대시보드 (https://wearechurch.ca/)`.trim();
+      const locText = ev.location || "우리는교회 (34 Kern Rd. Unit 1, North York, ON)";
+      let url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(ev.title || "교육부 일정")}&dates=${datesParam}&details=${encodeURIComponent(detailsText)}&location=${encodeURIComponent(locText)}`;
+      if (recipientEmails.length) {
+        url += `&add=${encodeURIComponent(recipientEmails.join(","))}`;
+      }
+      return url;
+    }
+
+    window.openGoogleCalAddLink = (evId) => {
+      const ev = enrichedEvents(state.events).find(x => x.id === evId);
+      if (!ev) return;
+      const emails = (ev.attendees || []).map(a => a.email).filter(Boolean);
+      window.open(buildGoogleCalendarUrl(ev, emails), "_blank", "noopener");
+    };
+
+    // Download .ics Calendar Invite File
+    window.downloadEventIcs = (evId) => {
+      const ev = enrichedEvents(state.events).find(x => x.id === evId);
+      if (!ev) return;
+      const sClean = (ev._date || "2027-01-01").replace(/-/g, "");
+      const eClean = addDaysStr(ev._endDate || ev._date, 1).replace(/-/g, "");
+      const ics = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//We Are Church//Education Ministry//KO",
+        "BEGIN:VEVENT",
+        `UID:${ev.id}@wearechurch.ca`,
+        `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").split(".")[0]}Z`,
+        `DTSTART;VALUE=DATE:${sClean}`,
+        `DTEND;VALUE=DATE:${eClean}`,
+        `SUMMARY:${(ev.title || "").replace(/\n/g, " ")}`,
+        `LOCATION:${(ev.location || "우리는교회 · 34 Kern Rd. Unit 1, North York, ON").replace(/\n/g, " ")}`,
+        `DESCRIPTION:${(ev.details || "").replace(/\n/g, "\\n")}`,
+        "END:VEVENT",
+        "END:VCALENDAR"
+      ].join("\r\n");
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `wearechurch_${ev._date}.ics`;
+      a.click();
+    };
+
+    // DEDICATED EMAIL NOTIFICATION DISPATCH MODAL FOR AN EVENT
+    window.openEventEmailModal = (evId) => {
+      if (!requireMemberAccess()) return;
+      const ev = enrichedEvents(state.events).find(x => x.id === evId);
+      if (!ev) return;
+      const isKo = state.lang === "ko";
+      const L = t();
+      const deptName = L.depts[ev.dept] || "교육부";
+
+      // Default recipients: saved event attendees -> fallback to all members in event's dept
+      let initRecipients = Array.isArray(ev.attendees) && ev.attendees.length
+        ? ev.attendees
+        : getMembersWithEmail().filter(m => ev.dept === "all" || m.dept === ev.dept);
+
+      const dateLabel = ev._isMultiDay ? `${ev._date} ~ ${ev._endDate}` : ev._date;
+      const timeLoc = [ev.startTime, ev.location || "우리는교회 (34 Kern Rd. Unit 1, North York)"].filter(Boolean).join(" · ");
+      const defaultSubject = `[우리는교회 ${L.deptShort[ev.dept] || '교육부'}] 일정 안내: ${ev.title} (${dateLabel})`;
+      const defaultBody = `안녕하세요, 우리는교회 ${deptName}에서 사역 일정을 안내드립니다.\n\n` +
+        `■ 일정명: ${ev.title}\n` +
+        `■ 일시: ${dateLabel}${ev.startTime ? ' (' + ev.startTime + ')' : ''}\n` +
+        `■ 장소: ${ev.location || '우리는교회 (34 Kern Rd. Unit 1, North York, ON)'}\n` +
+        (ev.details ? `■ 상세내용:\n${ev.details}\n` : "") +
+        `\n구글 캘린더에 바로 추가하기:\n${buildGoogleCalendarUrl(ev, [])}\n\n` +
+        `감사합니다.\n우리는교회 교육부 드림 (https://wearechurch.ca/)`;
+
+      const hasWebhook = Boolean((state.emailConfig?.webhookUrl || "").trim());
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-100">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 text-[#1A73E8] border border-sky-200 text-[10px] font-extrabold mb-1">
+                ✉️ TARGETED SCHEDULE EMAIL NOTIFICATION
+              </span>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">${isKo ? '일정 해당 인원 이메일 알림 발송' : 'Send Event Email Notification'}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">${esc(ev.title)} · <span class="font-mono">${esc(dateLabel)}</span></p>
+            </div>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+
+          <div class="space-y-3.5 mt-4">
+            <!-- Recipient Checkboxes -->
+            ${renderAttendeePickerHTML("emnotify", ev.dept, initRecipients)}
+
+            <!-- Subject & Customizable Message -->
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '이메일 제목' : 'Email Subject'}</label>
+              <input id="emn-subject" type="text" value="${esc(defaultSubject)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '이메일 본문 (자유롭게 수정 가능 · 구글 캘린더 추가 링크 자동 포함)' : 'Message Body'}</label>
+              <textarea id="emn-body" rows="6" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs leading-relaxed">${esc(defaultBody)}</textarea>
+            </div>
+
+            <!-- Dispatch Action Buttons -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5">
+              <p class="text-xs font-extrabold text-slate-800">${isKo ? '발송 방식 선택 (클릭 즉시 발송 또는 초대장 전송)' : 'Choose Delivery Method'}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${hasWebhook ? `
+                  <button type="button" id="emn-webhook-btn" onclick="window.dispatchEventEmail('${ev.id}', 'webhook')" class="sm:col-span-2 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition flex items-center justify-center gap-2">
+                    <span>🚀</span>
+                    <span>${isKo ? '백그라운드 즉시 자동 발송 (연동된 교회 이메일 서버)' : 'Send Automatically Now (Webhook)'}</span>
+                  </button>
+                ` : ""}
+
+                <button type="button" onclick="window.dispatchEventEmail('${ev.id}', 'gmail')" class="py-2.5 px-4 rounded-xl bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-extrabold shadow-2xs transition flex items-center justify-center gap-2">
+                  <span>✉️</span>
+                  <span>${isKo ? 'Gmail 웹으로 바로 발송 ↗' : 'Send via Gmail Web ↗'}</span>
+                </button>
+
+                <button type="button" onclick="window.dispatchEventEmail('${ev.id}', 'gcal_invite')" class="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-2xs transition flex items-center justify-center gap-2">
+                  <span>📅</span>
+                  <span>${isKo ? '구글 캘린더 참석 초대장 발송 ↗' : 'Send Google Calendar Invite ↗'}</span>
+                </button>
+
+                <button type="button" onclick="window.dispatchEventEmail('${ev.id}', 'mailto')" class="py-2 px-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                  <span>📱</span>
+                  <span>${isKo ? '기본 메일 앱(Outlook/Apple) 열기' : 'Default Mail App'}</span>
+                </button>
+
+                <button type="button" onclick="window.downloadEventIcs('${ev.id}')" class="py-2 px-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                  <span>⬇</span>
+                  <span>${isKo ? '캘린더 파일(.ics) 다운로드' : 'Download .ics File'}</span>
+                </button>
+              </div>
+              ${!hasWebhook ? `
+                <p class="text-[11px] text-slate-500 pt-1 flex items-center justify-between">
+                  <span>💡 ${isKo ? '팝업 없이 버튼 한 번으로 백그라운드 자동 메일 발송을 원하시면 우측 설정을 연결하세요.' : 'Want 1-click silent background email delivery?'}</span>
+                  <button type="button" onclick="window.openEmailSettingsModal()" class="font-extrabold text-[#1A73E8] hover:underline shrink-0 ml-2">${isKo ? '자동 발송 연결 ›' : 'Setup ›'}</button>
+                </p>` : ""}
+            </div>
+          </div>
+        </div>`;
+      m.classList.remove("hidden");
+    };
+
+    window.dispatchEventEmail = async (evId, method) => {
+      const isKo = state.lang === "ko";
+      const ev = enrichedEvents(state.events).find(x => x.id === evId);
+      if (!ev) return;
+
+      const recipients = collectPickedAttendees("emnotify");
+      if (!recipients.length) {
+        return showToast(isKo ? "이메일 알림을 받을 대상자를 1명 이상 선택해 주세요." : "Select at least one recipient.");
+      }
+
+      const emails = recipients.map(r => r.email);
+      const subject = document.getElementById("emn-subject").value.trim();
+      const body = document.getElementById("emn-body").value.trim();
+
+      // Save updated attendees & notification timestamp on the event + log in `edu_mail_logs`
+      try {
+        await updateDoc(doc(db, "edu_events", evId), {
+          attendees: recipients,
+          lastNotifiedAt: Date.now(),
+          lastNotifiedCount: emails.length
+        });
+        await addDoc(collection(db, "edu_mail_logs"), {
+          eventId: evId,
+          eventTitle: ev.title,
+          recipients: emails,
+          subject,
+          method,
+          sentBy: state.user?.email || "",
+          createdAt: Date.now()
+        });
+      } catch (_) {}
+
+      if (method === "webhook") {
+        const btn = document.getElementById("emn-webhook-btn");
+        if (btn) { btn.disabled = true; btn.textContent = isKo ? "이메일 발송 중..." : "Sending..."; }
+        try {
+          await fetch(state.emailConfig.webhookUrl.trim(), {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              to: emails.join(","),
+              recipients,
+              subject,
+              body,
+              eventTitle: ev.title,
+              eventDate: ev._date,
+              eventEndDate: ev._endDate,
+              location: ev.location || "우리는교회 (34 Kern Rd. Unit 1, North York, ON)",
+              senderName: state.emailConfig.senderName || "우리는교회 교육부"
+            })
+          });
+          window.closeModal();
+          showToast(isKo ? `✓ ${emails.length}명에게 일정 알림 이메일이 자동 발송되었습니다!` : `✓ Automated email sent to ${emails.length} recipients!`);
+        } catch (err) {
+          showToast("자동 발송 서버 연결 오류 — Gmail 웹 발송을 이용해 주세요.");
+          if (btn) { btn.disabled = false; btn.textContent = "🚀 다시 시도"; }
+        }
+        return;
+      }
+
+      if (method === "gmail") {
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(emails.join(","))}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        window.open(gmailUrl, "_blank", "noopener");
+        window.closeModal();
+        showToast(isKo ? `Gmail 발송 창이 열렸습니다 (${emails.length}명 수신). [보내기]만 누르면 완료됩니다!` : `Opened Gmail compose for ${emails.length} recipients!`);
+        return;
+      }
+
+      if (method === "gcal_invite") {
+        const gcalUrl = buildGoogleCalendarUrl(ev, emails);
+        window.open(gcalUrl, "_blank", "noopener");
+        window.closeModal();
+        showToast(isKo ? `구글 캘린더 초대 창이 열렸습니다 (${emails.length}명 참석자 자동 입력). [저장] 시 초대 메일이 발송됩니다!` : "Opened Google Calendar guest invite!");
+        return;
+      }
+
+      if (method === "mailto") {
+        window.location.href = `mailto:${emails.join(",")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        window.closeModal();
+      }
+    };
+
+    // AUTOMATED EMAIL SERVER (1-MINUTE FREE GOOGLE APPS SCRIPT) SETUP MODAL
+    window.openEmailSettingsModal = () => {
+      if (!requireMemberAccess()) return;
+      const isKo = state.lang === "ko";
+      const isAdmin = canEdit();
+      const curUrl = state.emailConfig?.webhookUrl || "";
+      const curSender = state.emailConfig?.senderName || "우리는교회 교육부";
+
+      const appsScriptCode = `// [무료 1분 설정] 우리는교회 구글 계정(script.google.com)에 붙여넣고 [배포 -> 새 배포 -> 웹 앱(모든 사용자)] 후 URL을 복사하세요!\nfunction doPost(e) {\n  var data = JSON.parse(e.postData.contents);\n  MailApp.sendEmail({\n    to: data.to,\n    subject: data.subject,\n    body: data.body,\n    name: data.senderName || "우리는교회 교육부"\n  });\n  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);\n}`;
+
+      const m = document.getElementById("modal-root");
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto scrollbar-thin">
+          <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <span class="inline-block px-2.5 py-0.5 rounded-full bg-sky-50 text-[#1A73E8] border border-sky-200 text-[10px] font-extrabold mb-1">EMAIL NOTIFICATION SETTINGS</span>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">✉️ ${isKo ? '캘린더 이메일 알림 연동 설정' : 'Calendar Email Notification Setup'}</h3>
+            </div>
+            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+          </div>
+
+          <div class="space-y-4 mt-4 text-xs">
+            <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+              <p class="font-extrabold text-emerald-950">✅ 현재 바로 사용 가능한 기본 기능 (별도 설정 불필요)</p>
+              <p class="text-emerald-800 leading-relaxed">
+                일정 등록·수정 시 해당 인원을 체크하면 <b>1) Gmail 웹 발송 창 자동 완성</b> 및 <b>2) 구글 캘린더 참석자 초대장(` + "`add=이메일`" + `) 발송</b>이 지금 즉시 작동합니다.
+              </p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <p class="font-extrabold text-slate-900">🚀 (선택) 팝업 없이 1초 만에 백그라운드 자동 이메일 발송 연결</p>
+                <button type="button" onclick="window.copyEmbedBox('gas-mail-script', 'Apps Script 코드')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold">코드 복사</button>
+              </div>
+              <p class="text-slate-500 leading-relaxed">
+                교회 구글 계정으로 <a href="https://script.google.com/" target="_blank" rel="noopener" class="text-[#1A73E8] font-bold underline">script.google.com</a> 에서 새 프로젝트를 열고 아래 10줄 코드를 붙여넣은 뒤, <b>[배포 → 새 배포 → 유형: 웹 앱 → 액세스 권한: 모든 사용자]</b>로 배포해 생성된 URL을 아래에 저장하면 대시보드 안에서 버튼 한 번으로 즉시 메일이 발송됩니다.
+              </p>
+              <textarea id="gas-mail-script" readonly rows="5" class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-mono text-[11px] text-slate-700 focus:outline-none">${esc(appsScriptCode)}</textarea>
+            </div>
+
+            <form id="email-cfg-form" class="space-y-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '발신자 표시 이름' : 'Sender Display Name'}</label>
+                <input id="ecfg-sender" type="text" value="${esc(curSender)}" ${isAdmin ? '' : 'disabled'} class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? 'Google Apps Script 웹 앱 URL (비워두면 Gmail/구글캘린더 초대 모드 사용)' : 'Apps Script Web App URL'}</label>
+                <input id="ecfg-url" type="url" value="${esc(curUrl)}" ${isAdmin ? '' : 'disabled'} placeholder="https://script.google.com/macros/s/....../exec" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono" />
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '닫기' : 'Close'}</button>
+                ${isAdmin ? `<button type="submit" class="px-5 py-2 rounded-xl bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-extrabold">${isKo ? '설정 저장' : 'Save Settings'}</button>` : ''}
+              </div>
+            </form>
+          </div>
+        </div>`;
+      m.classList.remove("hidden");
+
+      const form = document.getElementById("email-cfg-form");
+      if (form && isAdmin) {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          await setDoc(doc(db, "edu_settings", "email_notifications"), {
+            senderName: document.getElementById("ecfg-sender").value.trim() || "우리는교회 교육부",
+            webhookUrl: document.getElementById("ecfg-url").value.trim(),
+            updatedAt: Date.now()
+          }, { merge: true });
+          window.closeModal();
+          showToast(isKo ? "✓ 이메일 알림 연동 설정이 저장되었습니다!" : "✓ Email settings saved!");
+        });
+      }
     };
 
   </script>
