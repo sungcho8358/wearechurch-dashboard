@@ -12,6 +12,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>WE ARE CHURCH · 교육부 행정 대시보드 2027</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -624,7 +625,7 @@
     ];
 
     const SEED_RESOURCES = [
-      { dept: "all", category: "Form", pinned: true, title: "우리는교회 지출결의서 양식 (Expense Reimbursement Voucher)", description: "비품 구매 및 행사 지출 후 영수증 첨부 → 총무부 서명 → 재정부 제출용 공식 인쇄 양식입니다.", builtinForm: "expense_voucher", author: "행정 · 재정부", createdAt: Date.now() + 300 },
+      { dept: "all", category: "Form", pinned: true, title: "우리는교회 공식 지출결의서 (EXPENSE REPORT · 엑셀 & 온라인 양식)", description: "교회 공식 EXPENSE REPORT 양식(Amount A / HST B / Budget C / YTD D / 담당위원장·재정담당 결재란 완벽 호환) — 온라인 작성·영수증 첨부, 공식 인쇄 및 엑셀(.xlsx) 다운로드를 모두 지원합니다.", builtinForm: "expense_voucher", author: "행정 · 재정부", createdAt: Date.now() + 300 },
       { dept: "all", category: "Form", pinned: true, title: "성전 및 교육관 사용 신청서 (Facility Booking Form)", description: "성전관리부 통합 관리용 양식 — 부서 행사·모임 공간 신청 및 퇴실 체크리스트 포함.", builtinForm: "facility_booking", author: "성전관리부", createdAt: Date.now() + 200 },
       { dept: "junior", category: "Form", pinned: false, title: "여름성경학교(VBS) · 수련회 학부모 동의서", description: "아동 1부 · 아동 2부 · 청소년부 외부 활동 및 캠프 참가용 학부모 동의서 양식입니다.", builtinForm: "parent_consent", author: "교육부 공통", createdAt: Date.now() + 100 },
       { dept: "ya", category: "Plan", pinned: false, title: "2027 청년부(YA) 연간 사역 계획 및 주일예배 운영안", description: "매주 주일 오후 1:30 YA 예배 순서, 임원단 구성, 격주 액티비티, 소그룹 및 수련회 계획 요약본.", builtinForm: "ya_plan_2027", author: "이승언 · 허인애 · 이충혁", createdAt: Date.now() }
@@ -2580,7 +2581,7 @@
                   <th class="px-4 py-3.5 text-right">${L.colActual}</th>
                   <th class="px-4 py-3.5 text-right">${L.colRemain}</th>
                   <th class="px-4 py-3.5 text-center">${L.colStatus}</th>
-                  ${editable ? '<th class="px-3 py-3.5"></th>' : ''}
+                  <th class="px-3 py-3.5"></th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -2628,39 +2629,48 @@
           </div>
         </div>`;
 
+      const fmtCad2 = (v) => "$" + Number(v || 0).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const mobileExpenseCards = exps.length ? `
         <div class="md:hidden space-y-2.5">
-          ${exps.map(e => `
+          ${exps.map(e => {
+            const canEditThisExp = editable || Boolean(state.user && e.authorUid && e.authorUid === state.user.uid);
+            const hasHstSplit = e.hstB !== undefined && Number(e.hstB) > 0;
+            return `
             <div class="kb-card p-4 space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 mb-1">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1">
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">${L.deptShort[e.dept] || e.dept}</span>
+                    ${e.accountCode ? `<span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">#${esc(e.accountCode)}</span>` : ''}
                     <span class="text-[11px] font-mono text-slate-400">${esc(e.date || '')}</span>
                   </div>
                   <p class="text-sm font-extrabold text-slate-900">${esc(e.description)}</p>
-                  <p class="text-xs text-slate-500 mt-0.5">${esc(e.budgetTitle || '')}${e.paidBy ? ` · ${esc(e.paidBy)}` : ''}</p>
+                  <p class="text-xs text-slate-500 mt-0.5">${esc(e.expenseGroup || e.budgetTitle || '')}${e.paidBy ? ` · ${esc(e.paidBy)}` : ''}</p>
+                  ${hasHstSplit ? `<p class="text-[11px] text-slate-400 font-mono mt-0.5">Amount(A) ${fmtCad2(e.amountA)} + HST(B) ${fmtCad2(e.hstB)}</p>` : ''}
                 </div>
-                <p class="text-base font-black text-slate-900 tabular-nums shrink-0">${money(e.amount)}</p>
+                <p class="text-base font-black text-slate-900 tabular-nums shrink-0">${fmtCad2(e.amount)}</p>
               </div>
               <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
                   ${e.receiptData
                     ? `<button onclick="window.viewReceipt('${e.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-800">
                          <img src="${e.receiptData}" class="w-5 h-5 rounded object-cover" />
                          <span>${L.viewReceipt} (${(e.receiptList && e.receiptList.length) || 1})</span>
                        </button>`
-                    : `<span class="text-xs text-slate-400">${L.noReceipt}</span>`}
-                  <button onclick="window.printSubmittedVoucher('${e.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">🖨️ ${state.lang === 'ko' ? '결의서' : 'PDF'}</button>
+                    : `<span class="text-xs text-slate-400 px-1">${L.noReceipt}</span>`}
+                  <button onclick="window.printSubmittedVoucher('${e.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">🖨️ ${state.lang === 'ko' ? '결의서' : 'Form'}</button>
+                  <button onclick="window.downloadFilledExpenseXlsx('${e.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold">📊 .xlsx</button>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1">
                   <button onclick="window.cycleExpenseStatus('${e.id}', '${e.status || 'submitted'}')" class="text-[11px] font-bold px-2.5 py-1.5 rounded-full border ${expStatusBadge(e.status)}">
                     ${L.expStatusMap[e.status] || e.status}
                   </button>
+                  ${canEditThisExp ? `<button onclick="window.openOnlineExpenseVoucherModal('${e.id}')" title="결의서 수정/결재" class="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">✎</button>` : ''}
                   ${editable ? `<button onclick="window.deleteExpense('${e.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 text-xs">✕</button>` : ''}
                 </div>
               </div>
-            </div>`).join("")}
+            </div>`;
+          }).join("")}
         </div>` : "";
 
       const expensesSection = mobileExpenseCards + `
@@ -2680,15 +2690,19 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${exps.map(e => `
+                ${exps.map(e => {
+                  const canEditThisExp = editable || Boolean(state.user && e.authorUid && e.authorUid === state.user.uid);
+                  const hasHstSplit = e.hstB !== undefined && Number(e.hstB) > 0;
+                  return `
                   <tr class="hover:bg-slate-50/80 transition">
                     <td class="px-4 py-3.5 text-xs font-mono text-slate-500 whitespace-nowrap">${esc(e.date || "")}</td>
                     <td class="px-4 py-3.5">
                       <p class="font-bold text-slate-900 text-[13px]">${esc(e.description)}</p>
-                      <p class="text-[11px] text-slate-400 mt-0.5">${esc(e.budgetTitle || "")}${e.paidBy ? ` · ${esc(e.paidBy)}` : ""}${e.etransferEmail ? ` (${esc(e.etransferEmail)})` : ""}</p>
+                      <p class="text-[11px] text-slate-400 mt-0.5">${e.accountCode ? `[${esc(e.accountCode)}] ` : ""}${esc(e.expenseGroup || e.budgetTitle || "")}${e.paidBy ? ` · 청구: ${esc(e.paidBy)}` : ""}${e.payableTo && e.payableTo !== e.paidBy ? ` → 지불처: ${esc(e.payableTo)}` : ""}${e.etransferEmail ? ` (${esc(e.etransferEmail)})` : ""}</p>
+                      ${hasHstSplit ? `<p class="text-[10px] font-mono text-emerald-700 mt-0.5">Amount(A): ${fmtCad2(e.amountA)} · HST(B): ${fmtCad2(e.hstB)}${e.chequeNo ? ` · 수표#${esc(e.chequeNo)}` : ""}${e.approvalNo ? ` · 결재#${esc(e.approvalNo)}` : ""}</p>` : ''}
                     </td>
                     <td class="px-4 py-3.5">
-                      <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">${L.deptShort[e.dept] || e.dept}</span>
+                      <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${DEPT_STYLES[e.dept] || DEPT_STYLES.all}">${L.deptShort[e.dept] || e.dept}</span>
                     </td>
                     <td class="px-4 py-3.5 text-center whitespace-nowrap">
                       <div class="inline-flex items-center gap-1.5">
@@ -2698,19 +2712,26 @@
                                <span class="text-[11px] font-bold text-emerald-700">${L.viewReceipt} (${(e.receiptList && e.receiptList.length) || 1})</span>
                              </button>`
                           : `<span class="text-[11px] text-slate-300 px-1">${L.noReceipt}</span>`}
-                        <button onclick="window.printSubmittedVoucher('${e.id}')" title="작성된 지출결의서 + 영수증 인쇄" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 transition">
-                          🖨️ ${state.lang === 'ko' ? '결의서' : 'Voucher'}
+                        <button onclick="window.printSubmittedVoucher('${e.id}')" title="교회 공식 EXPENSE REPORT 양식 인쇄 / PDF" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition">
+                          🖨️ ${state.lang === 'ko' ? '공식결의서' : 'Report'}
+                        </button>
+                        <button onclick="window.downloadFilledExpenseXlsx('${e.id}')" title="작성된 교회 공식 엑셀(.xlsx) 파일 다운로드" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[11px] font-extrabold text-emerald-800 transition">
+                          📊 .xlsx
                         </button>
                       </div>
                     </td>
-                    <td class="px-4 py-3.5 text-right font-extrabold text-slate-900 whitespace-nowrap tabular-nums">${money(e.amount)}</td>
+                    <td class="px-4 py-3.5 text-right font-extrabold text-slate-900 whitespace-nowrap tabular-nums">${fmtCad2(e.amount)}</td>
                     <td class="px-4 py-3.5 text-center">
                       <button onclick="window.cycleExpenseStatus('${e.id}', '${e.status || 'submitted'}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${expStatusBadge(e.status)}">
                         ${L.expStatusMap[e.status] || e.status}
                       </button>
                     </td>
-                    ${editable ? `<td class="px-3 py-3.5 text-right"><button onclick="window.deleteExpense('${e.id}')" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button></td>` : ''}
-                  </tr>`).join("")}
+                    <td class="px-3 py-3.5 text-right whitespace-nowrap">
+                      ${canEditThisExp ? `<button onclick="window.openOnlineExpenseVoucherModal('${e.id}')" title="수정 / 재정결재 입력" class="text-slate-400 hover:text-emerald-700 text-xs p-1">✎</button>` : ''}
+                      ${editable ? `<button onclick="window.deleteExpense('${e.id}')" title="삭제" class="text-slate-300 hover:text-rose-600 text-xs p-1">✕</button>` : ''}
+                    </td>
+                  </tr>`;
+                }).join("")}
               </tbody>
             </table>
           </div>` : `
@@ -2759,7 +2780,8 @@
               </button>
               <button onclick="window.openAddBudgetModal()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">${L.addBudget}</button>
             ` : ""}
-            <button onclick="window.openOnlineExpenseVoucherModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs">✍️ ${state.lang === 'ko' ? '지출결의서 작성 (+영수증)' : 'Fill Expense Voucher'}</button>
+            <button onclick="window.downloadBlankChurchExpenseXlsx()" class="px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold transition">📊 ${state.lang === 'ko' ? '공식 엑셀양식(.xlsx)' : 'Blank .xlsx'}</button>
+            <button onclick="window.openOnlineExpenseVoucherModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs">✍️ ${state.lang === 'ko' ? '공식 지출결의서 작성 (+영수증)' : 'Fill Expense Report'}</button>
             <button onclick="window.openAddExpenseModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs">${L.addExpense}</button>
           </div>
         </div>
@@ -2982,8 +3004,9 @@
                 <span class="text-[11px] text-slate-400">${esc(r.author || "")}</span>
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${isOnlineVoucher ? `<button onclick="window.openOnlineExpenseVoucherModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">✍️ ${isKo ? '온라인 작성 · 영수증 첨부' : 'Fill Online + Receipt'}</button>` : ""}
+                  ${isOnlineVoucher ? `<button onclick="window.downloadBlankChurchExpenseXlsx()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-extrabold transition">📊 ${isKo ? '공식 엑셀(.xlsx)' : 'Excel .xlsx'}</button>` : ""}
                   ${isOnlineFacility ? `<button onclick="window.openOnlineFacilityBookingModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition">✍️ ${isKo ? '온라인 작성 · 신청' : 'Fill Online'}</button>` : ""}
-                  ${r.builtinForm ? `<button onclick="window.openBuiltinForm('${r.builtinForm}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🖨️ ${isKo ? '빈 양식 인쇄' : L.resPrintForm}</button>` : ""}
+                  ${r.builtinForm ? `<button onclick="window.openBuiltinForm('${r.builtinForm}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🖨️ ${isKo ? '공식 양식 인쇄' : L.resPrintForm}</button>` : ""}
                   ${r.fileData ? `<a href="${r.fileData}" download="${esc(r.fileName || 'resource')}" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">⬇ ${L.resDownload}</a>` : ""}
                   ${r.linkUrl ? `<a href="${esc(r.linkUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🔗 ${L.resOpenLink} ↗</a>` : ""}
                 </div>
@@ -4122,8 +4145,9 @@
           </div>
           <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <a href="${exp.receiptData}" download="receipt_${esc(exp.date || '2027')}.jpg" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">⬇ ${t().downloadReceipt}</a>
-              <button onclick="window.closeModal(); window.printSubmittedVoucher('${exp.id}');" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">🖨️ 지출결의서 + 영수증 인쇄</button>
+              <a href="${exp.receiptData}" download="receipt_${esc(exp.date || '2027')}.jpg" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">⬇ ${t().downloadReceipt}</a>
+              <button onclick="window.closeModal(); window.printSubmittedVoucher('${exp.id}');" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">🖨️ 공식 결의서 인쇄</button>
+              <button onclick="window.downloadFilledExpenseXlsx('${exp.id}');" class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold">📊 엑셀(.xlsx)</button>
             </div>
             <button onclick="window.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Close</button>
           </div>
@@ -4160,7 +4184,14 @@
             </select>
             <div class="grid grid-cols-3 gap-3">
               <input id="ex-desc" required placeholder="${isKo ? '지출 내역 (예: 간식)' : 'Description'}" class="col-span-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm" />
-              <input id="ex-amount" type="number" step="0.01" min="0.01" required placeholder="$0.00" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
+              <input id="ex-amount" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="$0.00" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
+            </div>
+            <div class="flex items-center justify-between px-1 text-xs">
+              <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                <input id="ex-has-hst" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
+                <span>${isKo ? '13% HST 포함 영수증 (Amount A / HST B 자동 분리)' : 'Includes 13% HST (Auto-split A & B)'}</span>
+              </label>
+              <button type="button" onclick="window.closeModal(); window.openOnlineExpenseVoucherModal();" class="text-[11px] font-extrabold text-emerald-700 hover:underline">${isKo ? '상세 결의서로 작성 ›' : 'Full Form ›'}</button>
             </div>
             <label for="ex-receipt-file" class="cursor-pointer flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 transition text-center">
               <div id="receipt-preview-wrap" class="hidden w-full mb-2">
@@ -4197,23 +4228,42 @@
 
       document.getElementById("add-exp-form").addEventListener("submit", async (e) => {
         e.preventDefault();
+        const deptVal = document.getElementById("ex-dept").value;
         const bId = document.getElementById("ex-budget").value;
         const bObj = state.budget.find(b => b.id === bId);
+        const totalAmt = Number(document.getElementById("ex-amount").value || 0);
+        const inclHst = document.getElementById("ex-has-hst")?.checked;
+        const amtA = inclHst ? Number((totalAmt / 1.13).toFixed(2)) : Number(totalAmt.toFixed(2));
+        const hstB = inclHst ? Number((totalAmt - amtA).toFixed(2)) : 0;
+        const claimant = state.user?.displayName || (state.user?.email || "Member").split("@")[0];
+        const deptLabelMap = { children: "교육부 (아동 1부)", junior: "교육부 (아동 2부)", youth: "교육부 (청소년부)", ya: "교육부 (청년부)" };
         await addDoc(collection(db, "edu_expenses"), {
-          dept: document.getElementById("ex-dept").value,
+          dept: deptVal,
+          committeeDept: deptLabelMap[deptVal] || "교육부",
           date: document.getElementById("ex-date").value,
           budgetId: bId,
+          accountCode: bObj ? String(bObj.code || "") : "",
+          expenseGroup: bObj ? `${bObj.title}${bObj.source && bObj.source !== '신설 항목' ? ' (' + bObj.source + ')' : ''}` : "교육부 지출",
           budgetTitle: bObj ? `[${bObj.code}] ${bObj.title}` : "기타",
+          budgetTotalC: bObj ? Number(bObj.planned || 0) : 0,
           description: document.getElementById("ex-desc").value.trim(),
-          amount: Number(document.getElementById("ex-amount").value || 0),
-          paidBy: state.user?.displayName || state.user?.email || "Member",
+          amountA: amtA,
+          hstB: hstB,
+          amount: Number(totalAmt.toFixed(2)),
+          paidBy: claimant,
+          payableTo: claimant,
+          etransferEmail: state.user?.email || "",
+          chairName: "조성수",
+          financeManagerName: "박재용",
           receiptData: compressedReceipt,
+          receiptList: compressedReceipt ? [compressedReceipt] : [],
           status: "submitted",
+          authorUid: state.user?.uid || "",
           createdAt: Date.now()
         });
         state.budgetSubTab = "expenses";
         window.closeModal();
-        showToast("영수증 및 지출 내역이 등록되었습니다!");
+        showToast("영수증 및 공식 지출결의 데이터가 등록되었습니다!");
       });
     };
 
@@ -4318,30 +4368,10 @@
 
     // --- PRINTABLE OFFICIAL CHURCH FORMS ---
     window.openBuiltinForm = (type) => {
+      if (type === "expense_voucher") {
+        return window.printOfficialChurchExpenseReport(null);
+      }
       const templates = {
-        expense_voucher: {
-          title: "우리는교회 지출결의서 (Expense Reimbursement Voucher)",
-          sub: "34 Kern Rd. Unit 1, North York, ON M3B 1T1 · 교육부 공용",
-          body: `
-            <table>
-              <tr><th>청구 부서</th><td>□ 아동 1부 &nbsp; □ 아동 2부 &nbsp; □ 청소년부 &nbsp; □ 청년부 &nbsp; □ 기타</td><th>청구일자</th><td>2027년 &nbsp;&nbsp;월 &nbsp;&nbsp;일</td></tr>
-              <tr><th>청구자 성명</th><td></td><th>e-Transfer 수령 이메일</th><td></td></tr>
-            </table>
-            <h3>지출 세부 내역 (계정코드 301–334)</h3>
-            <table>
-              <thead><tr><th style="width:16%">일자</th><th style="width:16%">계정코드</th><th>적요 (구매처 및 내역)</th><th style="width:20%">금액 (CAD $)</th></tr></thead>
-              <tbody>
-                <tr><td>2027- &nbsp; -</td><td></td><td></td><td>$</td></tr>
-                <tr><td>2027- &nbsp; -</td><td></td><td></td><td>$</td></tr>
-                <tr><td>2027- &nbsp; -</td><td></td><td></td><td>$</td></tr>
-                <tr><th colspan="3" style="text-align:right">합 계 (Total)</th><th>$</th></tr>
-              </tbody>
-            </table>
-            <table style="margin-top:20px; text-align:center">
-              <tr><th style="width:25%">청구자</th><th style="width:25%">교육부 부서장 (조성수)</th><th style="width:25%">총무부 확인</th><th style="width:25%">재정부 지급</th></tr>
-              <tr style="height:56px"><td></td><td></td><td></td><td></td></tr>
-            </table>`
-        },
         facility_booking: {
           title: "우리는교회 성전 및 교육관 사용 신청서 (Facility Booking Form)",
           sub: "성전관리부 통합 관리 양식",
@@ -4718,105 +4748,491 @@
       renderMain();
     };
 
-    // 1) ONLINE EXPENSE REIMBURSEMENT VOUCHER + MULTI-RECEIPT UPLOAD
-    window.openOnlineExpenseVoucherModal = () => {
+    // =========================================================================
+    // OFFICIAL WE ARE CHURCH 'EXPENSE REPORT' (100% COMPATIBLE WITH UPLOADED EXCEL FORM)
+    // =========================================================================
+    const CHURCH_EXPENSE_XLSX_B64 = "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";
+
+    function b64ToUint8Array(b64) {
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    function xmlEscStr(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function patchSheetCellXml(sheetXml, ref, styleId, val, opts = {}) {
+      const re = new RegExp(`<c r="${ref}"[^/>]*(?:/>|>[\\s\\S]*?</c>)`);
+      let repl = "";
+      if (opts.formula) {
+        const numV = (val === null || val === undefined || val === "" || Number.isNaN(Number(val))) ? 0 : Number(val);
+        repl = `<c r="${ref}" s="${styleId}"><f>${xmlEscStr(opts.formula)}</f><v>${numV}</v></c>`;
+      } else if (val === null || val === undefined || val === "") {
+        repl = `<c r="${ref}" s="${styleId}"/>`;
+      } else if (opts.isNum && !Number.isNaN(Number(val))) {
+        repl = `<c r="${ref}" s="${styleId}"><v>${Number(val)}</v></c>`;
+      } else {
+        repl = `<c r="${ref}" s="${styleId}" t="inlineStr"><is><t xml:space="preserve">${xmlEscStr(val)}</t></is></c>`;
+      }
+      return sheetXml.replace(re, () => repl);
+    }
+
+    // Helper: Resolve all Official Church EXPENSE REPORT fields (with smart fallbacks & live YTD calculation!)
+    function resolveOfficialExpenseFields(exp) {
+      const deptLabelMap = {
+        children: "교육부 (아동 1부)",
+        junior: "교육부 (아동 2부)",
+        youth: "교육부 (청소년부)",
+        ya: "교육부 (청년부)"
+      };
+      const bObj = exp.budgetId
+        ? state.budget.find(b => b.id === exp.budgetId)
+        : state.budget.find(b => String(b.code || "") === String(exp.accountCode || ""));
+
+      const totalAmt = Number(exp.amount || 0);
+      const hasSplit = exp.amountA !== undefined && exp.hstB !== undefined;
+      const amountA = hasSplit ? Number(exp.amountA || 0) : Number(totalAmt.toFixed(2));
+      const hstB = hasSplit ? Number(exp.hstB || 0) : 0;
+
+      const accountCode = exp.accountCode || (bObj ? String(bObj.code || "") : ((exp.budgetTitle || "").match(/\d+/)?.[0] || ""));
+      const expenseGroup = exp.expenseGroup || (bObj
+        ? `${bObj.title}${bObj.source && bObj.source !== '신설 항목' ? ' (' + bObj.source + ')' : ''}`
+        : (exp.budgetTitle || ""));
+      const committeeDept = exp.committeeDept || deptLabelMap[exp.dept] || "교육부";
+      const budgetTotalC = (exp.budgetTotalC !== undefined && Number(exp.budgetTotalC) > 0)
+        ? Number(exp.budgetTotalC)
+        : (bObj ? Number(bObj.planned || 0) : 0);
+
+      // Calculate YTD (D): all expenses sharing the same budgetId or accountCode up to/including this report
+      let ytdD = Number(exp.ytdTotalD || 0);
+      if (!ytdD) {
+        const sameAccountExps = state.expenses.filter(x => {
+          if (bObj && x.budgetId === bObj.id) return true;
+          if (accountCode && String(x.accountCode || "") === String(accountCode)) return true;
+          return x.id === exp.id;
+        });
+        ytdD = sameAccountExps.reduce((s, x) => s + Number(x.amount || 0), 0) || totalAmt;
+      }
+      const ytdPct = budgetTotalC > 0 ? ((ytdD / budgetTotalC) * 100).toFixed(1) : "";
+
+      // Detailed multi-line description for Row 19 (`지출 내역 및 특이 사항`)
+      let fullDetails = (exp.detailedNotes || "").trim();
+      if (!fullDetails) {
+        if (Array.isArray(exp.lineItems) && exp.lineItems.length > 0) {
+          fullDetails = exp.lineItems.map((it, idx) =>
+            `${idx + 1}. [${it.date || exp.date || ''}] ${it.description || ''} — $${Number(it.amount || 0).toFixed(2)}`
+          ).join("\n");
+        } else {
+          fullDetails = exp.description || "";
+        }
+      }
+
+      const payableNote = exp.payableNote || (exp.etransferEmail ? `e-Transfer: ${exp.etransferEmail}` : "");
+
+      return {
+        date: exp.date || "",
+        committeeDept,
+        expenseGroup,
+        accountCode,
+        amountA,
+        hstB,
+        totalAmt: Number((amountA + hstB).toFixed(2)) || totalAmt,
+        budgetTotalC,
+        ytdD,
+        ytdPct,
+        requestedBy: exp.paidBy || "",
+        payableTo: exp.payableTo || exp.paidBy || "",
+        payableNote,
+        chairName: exp.chairName !== undefined ? exp.chairName : "조성수",
+        financeManagerName: exp.financeManagerName !== undefined ? exp.financeManagerName : "박재용",
+        fullDetails,
+        chequeNo: exp.chequeNo || "",
+        approvalNo: exp.approvalNo || "",
+        approvalDesc: exp.approvalDesc || "",
+        treasurerName: exp.treasurerName || "",
+        execDirectorName: exp.execDirectorName || ""
+      };
+    }
+
+    // Download Blank Official Church Excel Form (.xlsx)
+    window.downloadBlankChurchExpenseXlsx = async (mode = "edu") => {
+      try {
+        const bytes = b64ToUint8Array(CHURCH_EXPENSE_XLSX_B64);
+        if (mode === "raw" || typeof window.JSZip === "undefined") {
+          const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "Expense Report_Blank Form 01.xlsx";
+          a.click();
+          return;
+        }
+        const zip = await window.JSZip.loadAsync(bytes);
+        let s1 = await zip.file("xl/worksheets/sheet1.xml").async("string");
+        const deptMap = { children: "교육부 (아동 1부)", junior: "교육부 (아동 2부)", youth: "교육부 (청소년부)", ya: "교육부 (청년부)" };
+        const initDept = state.activeDept !== "all" ? (deptMap[state.activeDept] || "교육부") : "교육부";
+
+        s1 = patchSheetCellXml(s1, "C3", 47, "");
+        s1 = patchSheetCellXml(s1, "C4", 40, initDept);
+        s1 = patchSheetCellXml(s1, "C5", 40, "");
+        s1 = patchSheetCellXml(s1, "C6", 40, "");
+        s1 = patchSheetCellXml(s1, "B9", 7, "");
+        s1 = patchSheetCellXml(s1, "D9", 7, "");
+        s1 = patchSheetCellXml(s1, "C10", 36, 0, { formula: "+B9+D9" });
+        s1 = patchSheetCellXml(s1, "B16", 9, "조성수");
+        s1 = patchSheetCellXml(s1, "B17", 9, "박재용");
+
+        zip.file("xl/worksheets/sheet1.xml", s1);
+        zip.remove("xl/calcChain.xml");
+        if (zip.file("[Content_Types].xml")) {
+          const ct = await zip.file("[Content_Types].xml").async("string");
+          zip.file("[Content_Types].xml", ct.replace(/<Override[^>]*calcChain\.xml[^>]*\/>/g, ""));
+        }
+        if (zip.file("xl/_rels/workbook.xml.rels")) {
+          const rels = await zip.file("xl/_rels/workbook.xml.rels").async("string");
+          zip.file("xl/_rels/workbook.xml.rels", rels.replace(/<Relationship[^>]*calcChain\.xml[^>]*\/>/g, ""));
+        }
+        const outBlob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(outBlob);
+        a.download = "우리는교회_지출결의서_양식_Expense_Report.xlsx";
+        a.click();
+        showToast(state.lang === "ko" ? "📊 교회 공식 지출결의서 엑셀(.xlsx) 양식이 다운로드되었습니다!" : "📊 Downloaded official Expense Report .xlsx!");
+      } catch (err) {
+        console.error(err);
+        showToast("엑셀 파일 생성 중 오류가 발생했습니다.");
+      }
+    };
+
+    // Download Filled-In Official Church Excel (.xlsx) for Any Submitted Expense Report!
+    window.downloadFilledExpenseXlsx = async (expenseId) => {
+      const exp = state.expenses.find(x => x.id === expenseId);
+      if (!exp) return;
+      if (typeof window.JSZip === "undefined") {
+        return showToast("엑셀 모듈 로딩 중입니다. 잠시 후 다시 시도해 주세요.");
+      }
+      try {
+        const F = resolveOfficialExpenseFields(exp);
+        const zip = await window.JSZip.loadAsync(b64ToUint8Array(CHURCH_EXPENSE_XLSX_B64));
+        let s1 = await zip.file("xl/worksheets/sheet1.xml").async("string");
+
+        const fmtNum2 = (n) => "$" + Number(n || 0).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const codeNum = /^\d+$/.test(String(F.accountCode).trim()) ? Number(F.accountCode) : F.accountCode;
+
+        s1 = patchSheetCellXml(s1, "C3", 47, F.date);
+        s1 = patchSheetCellXml(s1, "C4", 40, F.committeeDept);
+        s1 = patchSheetCellXml(s1, "C5", 40, F.expenseGroup);
+        s1 = patchSheetCellXml(s1, "C6", 40, codeNum, { isNum: typeof codeNum === "number" });
+        s1 = patchSheetCellXml(s1, "B9", 7, Number(F.amountA.toFixed(2)), { isNum: true });
+        s1 = patchSheetCellXml(s1, "D9", 7, Number(F.hstB.toFixed(2)), { isNum: true });
+        s1 = patchSheetCellXml(s1, "C10", 36, Number(F.totalAmt.toFixed(2)), { formula: "+B9+D9" });
+        s1 = patchSheetCellXml(s1, "C11", 38, F.budgetTotalC > 0 ? Number(F.budgetTotalC.toFixed(2)) : "$", { isNum: F.budgetTotalC > 0 });
+        s1 = patchSheetCellXml(s1, "A12", 14, `YTD 누적총계  $(D)   ${F.ytdD > 0 ? fmtNum2(F.ytdD) : ""}`);
+        s1 = patchSheetCellXml(s1, "C12", 14, `YTD vs Budget  %(D/C)        ${F.ytdPct ? F.ytdPct + "%" : "        %"}`);
+        s1 = patchSheetCellXml(s1, "C13", 27, F.requestedBy);
+        s1 = patchSheetCellXml(s1, "C14", 31, F.payableTo);
+        s1 = patchSheetCellXml(s1, "A15", 33, F.payableNote);
+        s1 = patchSheetCellXml(s1, "B16", 9, F.chairName);
+        s1 = patchSheetCellXml(s1, "B17", 9, F.financeManagerName);
+        s1 = patchSheetCellXml(s1, "A19", 22, F.fullDetails);
+        s1 = patchSheetCellXml(s1, "B22", 11, F.chequeNo);
+        s1 = patchSheetCellXml(s1, "D22", 12, F.approvalNo);
+        s1 = patchSheetCellXml(s1, "A23", 14, F.approvalDesc ? `특이 사항(Description): ${F.approvalDesc}` : "특이 사항(Description)");
+        if (F.treasurerName) s1 = patchSheetCellXml(s1, "C24", 13, F.treasurerName);
+        if (F.execDirectorName) s1 = patchSheetCellXml(s1, "C25", 13, F.execDirectorName);
+
+        zip.file("xl/worksheets/sheet1.xml", s1);
+        zip.remove("xl/calcChain.xml");
+        if (zip.file("[Content_Types].xml")) {
+          const ct = await zip.file("[Content_Types].xml").async("string");
+          zip.file("[Content_Types].xml", ct.replace(/<Override[^>]*calcChain\.xml[^>]*\/>/g, ""));
+        }
+        if (zip.file("xl/_rels/workbook.xml.rels")) {
+          const rels = await zip.file("xl/_rels/workbook.xml.rels").async("string");
+          zip.file("xl/_rels/workbook.xml.rels", rels.replace(/<Relationship[^>]*calcChain\.xml[^>]*\/>/g, ""));
+        }
+
+        const outBlob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const safeName = (F.requestedBy || "교육부").replace(/[^a-zA-Z0-9가-힣_-]/g, "_");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(outBlob);
+        a.download = `우리는교회_지출결의서_${safeName}_${F.date || "2027"}.xlsx`;
+        a.click();
+        showToast(state.lang === "ko" ? "✓ 작성된 공식 지출결의서 엑셀(.xlsx) 파일이 저장되었습니다!" : "✓ Saved filled Expense Report .xlsx!");
+      } catch (err) {
+        console.error(err);
+        showToast("엑셀 내보내기 오류가 발생했습니다.");
+      }
+    };
+
+    // 1) INTERACTIVE ONLINE CHURCH 'EXPENSE REPORT' MODAL (Create New OR Edit/Approve Existing!)
+    window.openOnlineExpenseVoucherModal = (editId = null) => {
       if (!requireMemberAccess()) return;
       const isKo = state.lang === "ko";
+      const isAdmin = canEdit();
+      const existing = editId ? state.expenses.find(x => x.id === editId) : null;
       const today = new Date().toISOString().slice(0, 10);
-      const defaultDept = state.activeDept === "all" ? "ya" : state.activeDept;
-      const defaultName = state.user?.displayName || (state.user?.email || "").split("@")[0] || "";
+
+      const deptLabelMap = {
+        children: "교육부 (아동 1부)",
+        junior: "교육부 (아동 2부)",
+        youth: "교육부 (청소년부)",
+        ya: "교육부 (청년부)"
+      };
+
+      const initDept = existing ? (existing.dept || "ya") : (state.activeDept === "all" ? "ya" : state.activeDept);
+      const defaultUser = state.user?.displayName || (state.user?.email || "").split("@")[0] || "";
       const defaultEmail = state.user?.email || "";
+      const F = existing ? resolveOfficialExpenseFields(existing) : null;
 
-      let voucherReceipts = []; // array of compressed base64 JPEGs
+      let voucherReceipts = existing
+        ? ((Array.isArray(existing.receiptList) && existing.receiptList.length) ? [...existing.receiptList] : (existing.receiptData ? [existing.receiptData] : []))
+        : [];
 
-      const renderBudgetOptions = (deptFilter) => {
-        const list = state.budget.filter(b => !deptFilter || b.dept === deptFilter);
-        const pool = list.length ? list : state.budget;
-        return `<option value="">${isKo ? '계정코드 선택' : 'Code'}</option>` +
-          pool.map(b => `<option value="${b.id}">[${esc(b.code || '-')}] ${esc(b.title)}</option>`).join("");
+      const initLines = (existing && Array.isArray(existing.lineItems) && existing.lineItems.length)
+        ? existing.lineItems
+        : null;
+
+      const renderBudgetOptions = (deptFilter, selectedBudgetId = "") => {
+        const deptItems = state.budget.filter(b => !deptFilter || b.dept === deptFilter);
+        const otherItems = state.budget.filter(b => deptFilter && b.dept !== deptFilter);
+        let htmlOpts = `<option value="">${isKo ? '예산항목 · 계정번호 선택 (자동 입력)' : 'Select Budget Account (Auto-fill)'}</option>`;
+        if (deptItems.length) {
+          htmlOpts += `<optgroup label="${isKo ? '선택 부서 예산' : 'Department Budget'}">` +
+            deptItems.map(b => `<option value="${b.id}" ${b.id === selectedBudgetId ? 'selected' : ''}>[${esc(b.code)}] ${esc(b.title)} (${money(b.planned)})</option>`).join("") +
+            `</optgroup>`;
+        }
+        if (otherItems.length) {
+          htmlOpts += `<optgroup label="${isKo ? '타 부서 계정' : 'Other Accounts'}">` +
+            otherItems.map(b => `<option value="${b.id}" ${b.id === selectedBudgetId ? 'selected' : ''}>[${esc(b.code)}] ${esc(b.title)} (${money(b.planned)})</option>`).join("") +
+            `</optgroup>`;
+        }
+        return htmlOpts;
       };
 
       const m = document.getElementById("modal-root");
       m.innerHTML = `
-        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto scrollbar-thin">
-          <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-200">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto scrollbar-thin">
+          <!-- Official Church Form Header Banner -->
+          <div class="flex items-start justify-between gap-3 pb-3.5 border-b-2 border-slate-900">
             <div>
-              <span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold mb-1">WE ARE CHURCH · OFFICIAL VOUCHER</span>
-              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">✍️ ${isKo ? '우리는교회 지출결의서 온라인 작성 & 영수증 업로드' : 'Online Expense Reimbursement Voucher'}</h3>
-              <p class="text-xs text-slate-500 mt-0.5">${isKo ? '양식을 온라인에서 바로 작성하고 영수증 사진을 첨부해 제출하면 예산·지출 내역에 자동 반영됩니다.' : 'Fill out the voucher online and attach receipt photos directly.'}</p>
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-black tracking-wider">우리는교회 · WE ARE CHURCH</span>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold">EXPENSE REPORT 공식양식 호환</span>
+              </div>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">
+                ${existing ? (isKo ? '✎ 지출결의서 수정 · 재정 결재 입력' : '✎ Edit / Approve Expense Report') : (isKo ? '✍️ 우리는교회 지출결의서 (EXPENSE REPORT) 작성' : '✍️ Official Church Expense Report')}
+              </h3>
             </div>
-            <button onclick="window.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">✕</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="window.downloadBlankChurchExpenseXlsx()" title="빈 공식 엑셀 양식(.xlsx) 다운로드" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold transition">
+                📊 ${isKo ? '빈 엑셀(.xlsx)' : 'Blank .xlsx'}
+              </button>
+              <button onclick="window.closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
+            </div>
           </div>
 
           <form id="online-voucher-form" class="space-y-4 mt-4">
-            <!-- Step 1: Claimant & Dept Info -->
-            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-              <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">1. ${isKo ? '청구 기본 정보' : 'Claimant Information'}</p>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- SECTION A: TOP METADATA TABLE (날짜 / 소속위원회명 / 예산항목 / 계정번호) -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-extrabold text-slate-900">1. ${isKo ? '기본 계정 정보 (예산 선택 시 자동 입력)' : '1. Account & Department Info'}</p>
+                <span class="text-[10px] font-bold text-slate-400">Rows 3–6</span>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '청구 부서' : 'Department'}</label>
-                  <select id="ov-dept" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold">
-                    <option value="children" ${defaultDept === 'children' ? 'selected' : ''}>아동 1부 (영유아·유치)</option>
-                    <option value="junior" ${defaultDept === 'junior' ? 'selected' : ''}>아동 2부 (초등)</option>
-                    <option value="youth" ${defaultDept === 'youth' ? 'selected' : ''}>청소년부 (Youth)</option>
-                    <option value="ya" ${defaultDept === 'ya' ? 'selected' : ''}>청년부 (Young Adults)</option>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '날짜 (Date)' : 'Date'}</label>
+                  <input id="ov-date" type="date" value="${esc(F ? F.date : today)}" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '교육부 부서 필터' : 'Ministry Dept'}</label>
+                  <select id="ov-dept" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">
+                    <option value="children" ${initDept === 'children' ? 'selected' : ''}>아동 1부</option>
+                    <option value="junior" ${initDept === 'junior' ? 'selected' : ''}>아동 2부</option>
+                    <option value="youth" ${initDept === 'youth' ? 'selected' : ''}>청소년부</option>
+                    <option value="ya" ${initDept === 'ya' ? 'selected' : ''}>청년부 (YA)</option>
                   </select>
                 </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '청구 일자' : 'Claim Date'}</label>
-                  <input id="ov-date" type="date" value="${today}" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-mono" />
+                <div class="col-span-2 sm:col-span-1">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? "소속위원회명 (Dep't)" : "Committee / Dep't"}</label>
+                  <input id="ov-committee" type="text" value="${esc(F ? F.committeeDept : (deptLabelMap[initDept] || '교육부'))}" required placeholder="예: 교육부 (청년부)" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
                 </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? '청구자 성명 (서명란 자동기재)' : 'Claimant Name'}</label>
-                  <input id="ov-name" type="text" value="${esc(defaultName)}" required placeholder="홍길동" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold" />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold text-emerald-800 mb-1">⚡ ${isKo ? '2027 공식 예산 계정 선택 (예산액 C · 누적총계 D 자동 연동)' : 'Link 2027 Official Budget Account'}</label>
+                <select id="ov-budget-select" class="w-full px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-300 text-xs sm:text-sm font-extrabold text-slate-900">
+                  ${renderBudgetOptions(initDept, existing?.budgetId || "")}
+                </select>
+              </div>
+
+              <div class="grid grid-cols-12 gap-2.5">
+                <div class="col-span-8 sm:col-span-9">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '예산항목 (Expense Group)' : 'Expense Group'}</label>
+                  <input id="ov-exp-group" type="text" value="${esc(F ? F.expenseGroup : '')}" required placeholder="${isKo ? '예: 청년부 행사비 (월별 자체 모임 지원)' : 'Expense Group Name'}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold" />
                 </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">${isKo ? 'e-Transfer 수령 이메일' : 'e-Transfer Email'}</label>
-                  <input id="ov-email" type="email" value="${esc(defaultEmail)}" required placeholder="email@example.com" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm" />
+                <div class="col-span-4 sm:col-span-3">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '계정번호 (No.)' : 'Group No.'}</label>
+                  <input id="ov-acc-code" type="text" value="${esc(F ? F.accountCode : '')}" required placeholder="332" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-extrabold text-center" />
                 </div>
               </div>
             </div>
 
-            <!-- Step 2: Dynamic Line Items -->
-            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-              <div class="flex items-center justify-between">
-                <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">2. ${isKo ? '지출 세부 내역 (계정코드 301–334)' : 'Expense Line Items'}</p>
-                <button type="button" id="ov-add-row-btn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold transition">+ ${isKo ? '항목 줄 추가' : 'Add Row'}</button>
+            <!-- SECTION B: 지출 청구 (REQUEST) — Amount(A), HST(B), Total(A+B), Budget(C), YTD(D) -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                <p class="text-xs font-extrabold text-slate-900">2. ${isKo ? '지출 청구 금액 · 지출 내역 (지출 청구 REQUEST)' : '2. Request Amounts & Breakdown'}</p>
+                <div class="flex flex-wrap gap-1">
+                  <button type="button" id="ov-split-hst-btn" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold transition">
+                    ⚡ ${isKo ? '총액에서 13% HST 자동 분리' : 'Split 13% HST from Total'}
+                  </button>
+                  <button type="button" id="ov-zero-hst-btn" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold transition">
+                    ${isKo ? '비과세 (HST $0)' : 'No HST ($0)'}
+                  </button>
+                </div>
               </div>
 
-              <div id="ov-rows-box" class="space-y-2"></div>
+              <!-- Optional Multi-Receipt Itemizer that sums right into Total / Description! -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-600">${isKo ? '세부 영수증 내역 (입력 시 아래 금액·내역란에 자동 합산)' : 'Receipt Line Items (Auto-sums below)'}</span>
+                  <button type="button" id="ov-add-row-btn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold transition">+ ${isKo ? '영수증 줄 추가' : 'Add Receipt Line'}</button>
+                </div>
+                <div id="ov-rows-box" class="space-y-1.5"></div>
+              </div>
 
-              <div class="pt-2.5 border-t border-slate-200 flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-500">${isKo ? '총 청구 합계 (Total CAD)' : 'Total Reimbursement'}</span>
-                <span id="ov-total-display" class="text-lg font-black text-emerald-700 tabular-nums">$0.00</span>
+              <!-- Official Church Form Amount(A) / HST(B) / Total(A+B) Grid -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                <div class="p-2.5 rounded-xl bg-white border border-slate-200">
+                  <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Amount (A) · ${isKo ? '세전 금액 ($)' : 'Pre-Tax $'}</label>
+                  <input id="ov-amt-a" type="number" step="0.01" min="0" inputmode="decimal" value="${F ? F.amountA.toFixed(2) : ''}" required placeholder="0.00" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-extrabold text-right tabular-nums" />
+                </div>
+                <div class="p-2.5 rounded-xl bg-white border border-slate-200">
+                  <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">HST (B) · ${isKo ? '세금 ($)' : 'HST Tax $'}</label>
+                  <input id="ov-hst-b" type="number" step="0.01" min="0" inputmode="decimal" value="${F ? F.hstB.toFixed(2) : '0.00'}" required placeholder="0.00" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-extrabold text-right tabular-nums" />
+                </div>
+                <div class="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-300 flex flex-col justify-between">
+                  <span class="text-[10px] font-extrabold text-emerald-900 uppercase">Total Amount (A+B)</span>
+                  <p id="ov-total-ab-display" class="text-lg font-black text-emerald-800 text-right tabular-nums mt-1">$0.00</p>
+                </div>
+              </div>
+
+              <!-- Live Official Budget(C) / YTD(D) / %(D/C) Status Strip (Matches Rows 11–12 of Church Excel!) -->
+              <div class="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-white border border-slate-200 text-center">
+                <div>
+                  <p class="text-[10px] font-bold text-slate-400">Budget Total 예산 $(C)</p>
+                  <input id="ov-budget-c" type="number" step="0.01" min="0" value="${F ? F.budgetTotalC : 0}" class="w-full text-center text-xs font-extrabold text-slate-900 tabular-nums bg-transparent focus:outline-none" />
+                </div>
+                <div class="border-x border-slate-100 px-1">
+                  <p class="text-[10px] font-bold text-slate-400">YTD 누적총계 $(D)</p>
+                  <p id="ov-ytd-d-display" class="text-xs font-extrabold text-slate-800 tabular-nums mt-0.5">$0.00</p>
+                </div>
+                <div>
+                  <p class="text-[10px] font-bold text-slate-400">YTD vs Budget %(D/C)</p>
+                  <p id="ov-ytd-pct-display" class="text-xs font-extrabold text-emerald-700 tabular-nums mt-0.5">0.0%</p>
+                </div>
+              </div>
+
+              <!-- 지출 내역 및 특이 사항 (Row 18–19) -->
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '지출 내역 및 특이 사항 (Expense Type and Description)' : 'Expense Type and Description'}</label>
+                <textarea id="ov-details-box" rows="3" required placeholder="${isKo ? '구매처, 행사 목적, 참석 인원 및 세부 지출 내역을 기재해 주세요.' : 'Itemized expense details & special notes...'}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs leading-relaxed">${esc(F ? F.fullDetails : '')}</textarea>
               </div>
             </div>
 
-            <!-- Step 3: Direct Receipt Photo Upload (Multi-photo supported!) -->
+            <!-- SECTION C: 청구자 · 지불처 · 담당위원장/재정담당 성명 (Rows 13–17) -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
+              <p class="text-xs font-extrabold text-slate-900">3. ${isKo ? '청구자 · 지불처 및 서명란 성명' : '3. Claimant, Payee & Signatories'}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '청구자 (Requested By)' : 'Requested By'}</label>
+                  <input id="ov-req-by" type="text" value="${esc(F ? F.requestedBy : defaultUser)}" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '지불처 / 수령인 (Payable to)' : 'Payable to'}</label>
+                  <input id="ov-payable-to" type="text" value="${esc(F ? F.payableTo : defaultUser)}" required placeholder="${isKo ? '수령인 성함 또는 업체명' : 'Payee Name'}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '지불처 부가정보 (e-Transfer 수령 이메일 또는 계좌/메모)' : 'e-Transfer Email / Payment Note'}</label>
+                  <input id="ov-email" type="text" value="${esc(existing ? (existing.etransferEmail || F.payableNote) : defaultEmail)}" placeholder="email@example.com" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '담당위원장 성명 (Requested by Chair)' : 'Committee Chair'}</label>
+                  <input id="ov-chair-name" type="text" value="${esc(F ? F.chairName : '조성수')}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '재정담당 성명 (Approved by Finance)' : 'Finance Officer'}</label>
+                  <input id="ov-fin-name" type="text" value="${esc(F ? F.financeManagerName : '박재용')}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION D: RECEIPT PHOTOS -->
             <div class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-3">
               <div class="flex items-center justify-between">
-                <p class="text-xs font-extrabold text-emerald-950 uppercase tracking-wider">3. ${isKo ? '영수증 사진 바로 업로드 (여러 장 가능)' : 'Attach Receipt Photos'}</p>
-                <span id="ov-receipt-count" class="text-[11px] font-bold text-emerald-700">0${isKo ? '장 첨부됨' : ' attached'}</span>
+                <p class="text-xs font-extrabold text-emerald-950">4. ${isKo ? '영수증 사진 첨부 (여러 장 촬영·선택 가능)' : '4. Attach Receipt Photos'}</p>
+                <span id="ov-receipt-count" class="text-[11px] font-bold text-emerald-700">${voucherReceipts.length}${isKo ? '장 첨부됨' : ' attached'}</span>
               </div>
-
-              <div id="ov-receipt-gallery" class="hidden grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
-
-              <label for="ov-receipt-input" class="cursor-pointer flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-emerald-400 hover:border-emerald-600 bg-white transition text-center">
-                <span id="ov-receipt-prompt" class="text-xs sm:text-sm font-extrabold text-emerald-700">📸 ${isKo ? '여기를 눌러 영수증 촬영 또는 사진 선택 (추가 첨부 가능)' : 'Tap to capture or select receipt photos'}</span>
-                <span class="text-[11px] text-slate-400 mt-0.5">${isKo ? '스마트폰 카메라 촬영 및 갤러리 다중 선택 지원 · 자동 용량 최적화' : 'Supports camera capture & multiple images'}</span>
+              <div id="ov-receipt-gallery" class="${voucherReceipts.length ? '' : 'hidden'} grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+              <label for="ov-receipt-input" class="cursor-pointer flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-emerald-400 hover:border-emerald-600 bg-white transition text-center">
+                <span id="ov-receipt-prompt" class="text-xs sm:text-sm font-extrabold text-emerald-700">📸 ${isKo ? '여기를 눌러 영수증 촬영 또는 갤러리 선택' : 'Tap to capture or upload receipts'}</span>
                 <input id="ov-receipt-input" type="file" accept="image/*" multiple class="hidden" />
               </label>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                <input id="ov-open-print" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600" />
-                <span>${isKo ? '제출 완료 후 인쇄/PDF용 결의서 창 바로 열기' : 'Open printable PDF voucher after submit'}</span>
-              </label>
+            <!-- SECTION E: 지출결재 (APPROVAL — Rows 21–25 for Finance / Admin) -->
+            <details ${existing && isAdmin ? 'open' : ''} class="rounded-2xl bg-amber-50/50 border border-amber-200/90 p-3.5">
+              <summary class="text-xs font-extrabold text-amber-950 cursor-pointer select-none flex items-center justify-between">
+                <span>🏛️ ${isKo ? '지출결재 (APPROVAL — 재정부 수표·결재번호 기재란 / 선택)' : 'Finance Approval Section (Cheque & Approval No.)'}</span>
+                <span class="text-[10px] font-bold text-amber-700">${isKo ? '펼치기 ▾' : 'Expand ▾'}</span>
+              </summary>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-amber-200/60">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '수표번호 (Cheque No.)' : 'Cheque No.'}</label>
+                  <input id="ov-cheque-no" type="text" value="${esc(F ? F.chequeNo : '')}" placeholder="Cheque / e-Transfer #" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '결재번호 (Approval No.)' : 'Approval No.'}</label>
+                  <input id="ov-approval-no" type="text" value="${esc(F ? F.approvalNo : '')}" placeholder="Approval #" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">${isKo ? '결재 특이 사항 (Approval Description)' : 'Approval Notes'}</label>
+                  <input id="ov-approval-desc" type="text" value="${esc(F ? F.approvalDesc : '')}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Authorized by (Treasurer)</label>
+                  <input id="ov-treasurer" type="text" value="${esc(F ? F.treasurerName : '')}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Authorized by (Executive Director)</label>
+                  <input id="ov-exec-dir" type="text" value="${esc(F ? F.execDirectorName : '')}" class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
+                </div>
+              </div>
+            </details>
+
+            <!-- Submit & Output Options -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input id="ov-open-print" type="checkbox" ${existing ? '' : 'checked'} class="w-4 h-4 rounded accent-emerald-600" />
+                  <span>🖨️ ${isKo ? '제출 후 공식 결의서 인쇄창 열기' : 'Open Official Print/PDF'}</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-800 cursor-pointer">
+                  <input id="ov-dl-xlsx" type="checkbox" class="w-4 h-4 rounded accent-emerald-600" />
+                  <span>📊 ${isKo ? '엑셀(.xlsx)도 함께 다운로드' : 'Also download .xlsx'}</span>
+                </label>
+              </div>
               <div class="flex items-center gap-2 ml-auto">
                 <button type="button" onclick="window.closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">${isKo ? '취소' : 'Cancel'}</button>
                 <button id="ov-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">
-                  ✓ ${isKo ? '지출결의서 & 영수증 제출하기' : 'Submit Voucher & Receipts'}
+                  ✓ ${existing ? (isKo ? '변경 · 결재 저장' : 'Save Changes') : (isKo ? '공식 지출결의서 제출' : 'Submit Report')}
                 </button>
               </div>
             </div>
@@ -4824,66 +5240,142 @@
         </div>`;
       m.classList.remove("hidden");
 
-      const rowsBox = document.getElementById("ov-rows-box");
       const deptSel = document.getElementById("ov-dept");
+      const commInp = document.getElementById("ov-committee");
+      const budSel = document.getElementById("ov-budget-select");
+      const grpInp = document.getElementById("ov-exp-group");
+      const codeInp = document.getElementById("ov-acc-code");
+      const amtAInp = document.getElementById("ov-amt-a");
+      const hstBInp = document.getElementById("ov-hst-b");
+      const budCInp = document.getElementById("ov-budget-c");
+      const rowsBox = document.getElementById("ov-rows-box");
+      const detailsBox = document.getElementById("ov-details-box");
 
-      function recalcTotal() {
-        let sum = 0;
-        rowsBox.querySelectorAll(".ov-amt-inp").forEach(inp => {
-          sum += Number(inp.value || 0);
-        });
-        document.getElementById("ov-total-display").textContent = "$" + sum.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const fmt2 = (n) => "$" + Number(n || 0).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      function updateLiveTotalsAndYtd() {
+        const a = Number(amtAInp.value || 0);
+        const b = Number(hstBInp.value || 0);
+        const tot = Number((a + b).toFixed(2));
+        document.getElementById("ov-total-ab-display").textContent = fmt2(tot);
+
+        const c = Number(budCInp.value || 0);
+        const selBId = budSel.value;
+        const curCode = codeInp.value.trim();
+
+        // Sum prior logged expenses in same account (excluding current editId so we don't double-count!)
+        const priorSpent = state.expenses
+          .filter(x => x.id !== editId && ((selBId && x.budgetId === selBId) || (curCode && String(x.accountCode || "") === curCode)))
+          .reduce((s, x) => s + Number(x.amount || 0), 0);
+
+        const ytdD = Number((priorSpent + tot).toFixed(2));
+        document.getElementById("ov-ytd-d-display").textContent = fmt2(ytdD);
+        document.getElementById("ov-ytd-pct-display").textContent = c > 0 ? ((ytdD / c) * 100).toFixed(1) + "%" : "—";
       }
 
-      function addVoucherRow() {
+      function applySelectedBudgetAccount() {
+        const bObj = state.budget.find(b => b.id === budSel.value);
+        if (bObj) {
+          grpInp.value = `${bObj.title}${bObj.source && bObj.source !== '신설 항목' ? ' (' + bObj.source + ')' : ''}`;
+          codeInp.value = String(bObj.code || "");
+          budCInp.value = Number(bObj.planned || 0);
+        }
+        updateLiveTotalsAndYtd();
+      }
+
+      deptSel.addEventListener("change", () => {
+        commInp.value = deptLabelMap[deptSel.value] || "교육부";
+        budSel.innerHTML = renderBudgetOptions(deptSel.value, "");
+        // Auto-pick first budget item of dept if creating new
+        const firstB = state.budget.find(b => b.dept === deptSel.value);
+        if (firstB && !existing) {
+          budSel.value = firstB.id;
+          applySelectedBudgetAccount();
+        }
+      });
+
+      budSel.addEventListener("change", applySelectedBudgetAccount);
+      amtAInp.addEventListener("input", updateLiveTotalsAndYtd);
+      hstBInp.addEventListener("input", updateLiveTotalsAndYtd);
+      budCInp.addEventListener("input", updateLiveTotalsAndYtd);
+      codeInp.addEventListener("input", updateLiveTotalsAndYtd);
+
+      // 1-Click 13% Ontario HST Split from Total
+      document.getElementById("ov-split-hst-btn").addEventListener("click", () => {
+        const curA = Number(amtAInp.value || 0);
+        const curB = Number(hstBInp.value || 0);
+        const gross = curB > 0 ? Number((curA + curB).toFixed(2)) : curA;
+        if (gross <= 0) return showToast(isKo ? "먼저 영수증 총액을 Amount(A) 칸이나 영수증 줄에 입력해 주세요." : "Enter total receipt amount first.");
+        const netA = Number((gross / 1.13).toFixed(2));
+        const taxB = Number((gross - netA).toFixed(2));
+        amtAInp.value = netA.toFixed(2);
+        hstBInp.value = taxB.toFixed(2);
+        updateLiveTotalsAndYtd();
+        showToast(isKo ? `⚡ 총액 $${gross.toFixed(2)} → 세전 $${netA.toFixed(2)} + HST $${taxB.toFixed(2)} 분리 완료!` : "Split 13% HST!");
+      });
+
+      document.getElementById("ov-zero-hst-btn").addEventListener("click", () => {
+        const gross = Number(amtAInp.value || 0) + Number(hstBInp.value || 0);
+        if (gross > 0) amtAInp.value = gross.toFixed(2);
+        hstBInp.value = "0.00";
+        updateLiveTotalsAndYtd();
+      });
+
+      // Multi-Receipt Itemizer Helper Rows
+      function syncFromItemRows() {
+        const rows = Array.from(rowsBox.querySelectorAll(".ov-line-row"));
+        if (!rows.length) return;
+        let grossSum = 0;
+        const descLines = [];
+        rows.forEach((r, idx) => {
+          const dt = r.querySelector(".ov-date-inp").value;
+          const ds = r.querySelector(".ov-desc-inp").value.trim();
+          const am = Number(r.querySelector(".ov-amt-inp").value || 0);
+          if (am > 0) grossSum += am;
+          if (ds || am > 0) descLines.push(`${idx + 1}. [${dt}] ${ds || '지출'} — $${am.toFixed(2)}`);
+        });
+        if (grossSum > 0) {
+          const netA = Number((grossSum / 1.13).toFixed(2));
+          const taxB = Number((grossSum - netA).toFixed(2));
+          amtAInp.value = netA.toFixed(2);
+          hstBInp.value = taxB.toFixed(2);
+          updateLiveTotalsAndYtd();
+        }
+        if (descLines.length) {
+          detailsBox.value = descLines.join("\n");
+        }
+      }
+
+      function addReceiptItemRow(prefill = null) {
         const row = document.createElement("div");
-        row.className = "ov-line-row grid grid-cols-12 gap-2 items-center bg-white p-2.5 rounded-2xl border border-slate-200";
+        row.className = "ov-line-row grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-slate-200";
         row.innerHTML = `
-          <input type="date" value="${today}" class="ov-date-inp col-span-5 sm:col-span-3 px-2.5 py-2 sm:py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono" />
-          <select class="ov-code-inp col-span-7 sm:col-span-3 px-2.5 py-2 sm:py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold">
-            ${renderBudgetOptions(deptSel.value)}
-          </select>
-          <input type="text" required placeholder="${isKo ? '구매처 및 적요 (예: 코스트코 간식)' : 'Vendor & item'}" class="ov-desc-inp col-span-7 sm:col-span-4 px-3 py-2 sm:py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs" />
-          <input type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="$0.00" class="ov-amt-inp col-span-4 sm:col-span-2 px-2.5 py-2 sm:py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-extrabold text-right tabular-nums" />
-          <button type="button" class="ov-del-row hidden col-span-1 text-slate-400 hover:text-rose-600 text-sm font-bold text-center">✕</button>
+          <input type="date" value="${esc(prefill?.date || (F ? F.date : today))}" class="ov-date-inp col-span-4 sm:col-span-3 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono" />
+          <input type="text" value="${esc(prefill?.description || '')}" placeholder="${isKo ? '구매처 및 품목 (예: 코스트코 간식)' : 'Vendor & item'}" class="ov-desc-inp col-span-5 sm:col-span-6 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs" />
+          <input type="number" step="0.01" min="0" inputmode="decimal" value="${prefill?.amount ? Number(prefill.amount).toFixed(2) : ''}" placeholder="${isKo ? '영수증액($)' : '$0.00'}" class="ov-amt-inp col-span-2 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-extrabold text-right tabular-nums" />
+          <button type="button" class="ov-del-row col-span-1 text-slate-400 hover:text-rose-600 text-xs font-bold text-center">✕</button>
         `;
-        row.querySelector(".ov-amt-inp").addEventListener("input", recalcTotal);
+        row.querySelector(".ov-desc-inp").addEventListener("input", syncFromItemRows);
+        row.querySelector(".ov-amt-inp").addEventListener("input", syncFromItemRows);
+        row.querySelector(".ov-date-inp").addEventListener("change", syncFromItemRows);
         row.querySelector(".ov-del-row").addEventListener("click", () => {
-          if (rowsBox.children.length > 1) {
-            row.remove();
-            updateDelButtons();
-            recalcTotal();
-          }
+          row.remove();
+          syncFromItemRows();
         });
         rowsBox.appendChild(row);
-        updateDelButtons();
       }
 
-      function updateDelButtons() {
-        const rows = rowsBox.querySelectorAll(".ov-line-row");
-        rows.forEach(r => {
-          const btn = r.querySelector(".ov-del-row");
-          const amt = r.querySelector(".ov-amt-inp");
-          if (rows.length > 1) {
-            btn.classList.remove("hidden");
-            amt.className = "ov-amt-inp col-span-4 sm:col-span-1 px-1.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-extrabold text-right tabular-nums";
-          } else {
-            btn.classList.add("hidden");
-            amt.className = "ov-amt-inp col-span-5 sm:col-span-2 px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-extrabold text-right tabular-nums";
-          }
-        });
+      document.getElementById("ov-add-row-btn").addEventListener("click", () => addReceiptItemRow());
+      if (initLines) {
+        initLines.forEach(it => addReceiptItemRow(it));
+      } else if (!existing) {
+        // Auto-select first budget item for the department so Budget(C), Code, Group are pre-populated immediately!
+        const firstB = state.budget.find(b => b.dept === initDept);
+        if (firstB) {
+          budSel.value = firstB.id;
+          applySelectedBudgetAccount();
+        }
       }
-
-      addVoucherRow();
-      document.getElementById("ov-add-row-btn").addEventListener("click", addVoucherRow);
-      deptSel.addEventListener("change", () => {
-        const opts = renderBudgetOptions(deptSel.value);
-        rowsBox.querySelectorAll(".ov-code-inp").forEach(sel => {
-          const cur = sel.value;
-          sel.innerHTML = opts;
-          sel.value = cur;
-        });
-      });
 
       function renderReceiptGallery() {
         const gal = document.getElementById("ov-receipt-gallery");
@@ -4905,13 +5397,15 @@
         voucherReceipts.splice(idx, 1);
         renderReceiptGallery();
       };
+      renderReceiptGallery();
+      updateLiveTotalsAndYtd();
 
       document.getElementById("ov-receipt-input").addEventListener("change", async (ev) => {
         const files = Array.from(ev.target.files || []);
         if (!files.length) return;
         const promptEl = document.getElementById("ov-receipt-prompt");
         promptEl.textContent = isKo ? "영수증 사진 최적화 중..." : "Optimizing receipts...";
-        for (const f of files.slice(0, 4)) {
+        for (const f of files.slice(0, 5)) {
           try {
             const comp = await compressReceiptImage(f);
             voucherReceipts.push(comp);
@@ -4926,53 +5420,93 @@
         e.preventDefault();
         const dept = deptSel.value;
         const claimDate = document.getElementById("ov-date").value;
-        const claimant = document.getElementById("ov-name").value.trim();
-        const etransferEmail = document.getElementById("ov-email").value.trim();
+        const committeeDept = commInp.value.trim() || "교육부";
+        const bId = budSel.value;
+        const bObj = state.budget.find(b => b.id === bId);
+        const expenseGroup = grpInp.value.trim();
+        const accountCode = codeInp.value.trim();
+        const amountA = Number(Number(amtAInp.value || 0).toFixed(2));
+        const hstB = Number(Number(hstBInp.value || 0).toFixed(2));
+        const totalAmount = Number((amountA + hstB).toFixed(2));
+        if (totalAmount <= 0) return showToast(isKo ? "청구 금액(Amount A)을 입력해 주세요." : "Please enter an amount.");
+
+        const budgetTotalC = Number(budCInp.value || 0);
+        const requestedBy = document.getElementById("ov-req-by").value.trim();
+        const payableTo = document.getElementById("ov-payable-to").value.trim() || requestedBy;
+        const emailOrNote = document.getElementById("ov-email").value.trim();
+        const chairName = document.getElementById("ov-chair-name").value.trim();
+        const financeManagerName = document.getElementById("ov-fin-name").value.trim();
+        const detailedNotes = detailsBox.value.trim();
+
+        const chequeNo = document.getElementById("ov-cheque-no").value.trim();
+        const approvalNo = document.getElementById("ov-approval-no").value.trim();
+        const approvalDesc = document.getElementById("ov-approval-desc").value.trim();
+        const treasurerName = document.getElementById("ov-treasurer").value.trim();
+        const execDirectorName = document.getElementById("ov-exec-dir").value.trim();
+
         const openPrint = document.getElementById("ov-open-print").checked;
+        const dlXlsx = document.getElementById("ov-dl-xlsx").checked;
 
         const rowEls = Array.from(rowsBox.querySelectorAll(".ov-line-row"));
-        const lineItems = rowEls.map(r => {
-          const bId = r.querySelector(".ov-code-inp").value;
-          const bObj = state.budget.find(b => b.id === bId);
-          return {
-            date: r.querySelector(".ov-date-inp").value || claimDate,
-            budgetId: bId,
-            code: bObj ? bObj.code : "",
-            budgetTitle: bObj ? `[${bObj.code}] ${bObj.title}` : "기타",
-            description: r.querySelector(".ov-desc-inp").value.trim(),
-            amount: Number(r.querySelector(".ov-amt-inp").value || 0)
-          };
-        }).filter(x => x.description && x.amount > 0);
+        const lineItems = rowEls.map(r => ({
+          date: r.querySelector(".ov-date-inp").value || claimDate,
+          budgetId: bId,
+          code: accountCode,
+          budgetTitle: accountCode ? `[${accountCode}] ${expenseGroup}` : expenseGroup,
+          description: r.querySelector(".ov-desc-inp").value.trim(),
+          amount: Number(r.querySelector(".ov-amt-inp").value || 0)
+        })).filter(x => x.description || x.amount > 0);
 
-        if (!lineItems.length) return showToast(isKo ? "지출 내역과 금액을 입력해 주세요." : "Please enter at least one item.");
+        const firstLineSummary = detailedNotes.split("\n")[0].replace(/^1\.\s*\[[^\]]*\]\s*/, "").slice(0, 60) || expenseGroup;
 
-        const btn = document.getElementById("ov-submit-btn");
-        btn.disabled = true;
-        btn.textContent = isKo ? "제출 중..." : "Submitting...";
-
-        const totalAmount = lineItems.reduce((s, x) => s + x.amount, 0);
-        const primaryBudget = lineItems.find(x => x.budgetId) || lineItems[0];
-        const summaryDesc = lineItems.length === 1
-          ? lineItems[0].description
-          : `${lineItems[0].description} 외 ${lineItems.length - 1}건`;
-
-        const docRef = await addDoc(collection(db, "edu_expenses"), {
+        const payload = {
           dept,
           date: claimDate,
-          budgetId: primaryBudget.budgetId || "",
-          budgetTitle: primaryBudget.budgetTitle || "기타",
-          description: summaryDesc,
-          amount: Number(totalAmount.toFixed(2)),
-          paidBy: claimant,
-          etransferEmail,
+          committeeDept,
+          budgetId: bId || "",
+          accountCode,
+          expenseGroup,
+          budgetTitle: bObj ? `[${bObj.code}] ${bObj.title}` : (accountCode ? `[${accountCode}] ${expenseGroup}` : expenseGroup),
+          budgetTotalC,
+          amountA,
+          hstB,
+          amount: totalAmount,
+          description: firstLineSummary,
+          detailedNotes,
+          paidBy: requestedBy,
+          payableTo,
+          etransferEmail: emailOrNote.includes("@") ? emailOrNote.replace(/^e-Transfer:\s*/i, "") : "",
+          payableNote: emailOrNote.includes("@") && !/^e-transfer/i.test(emailOrNote) ? `e-Transfer: ${emailOrNote}` : emailOrNote,
+          chairName,
+          financeManagerName,
+          chequeNo,
+          approvalNo,
+          approvalDesc,
+          treasurerName,
+          execDirectorName,
           lineItems,
           receiptData: voucherReceipts[0] || "",
           receiptList: voucherReceipts,
-          isOnlineVoucher: true,
-          status: "submitted",
-          authorUid: state.user?.uid || "",
-          createdAt: Date.now()
-        });
+          isOnlineVoucher: true
+        };
+
+        const btn = document.getElementById("ov-submit-btn");
+        btn.disabled = true;
+        btn.textContent = isKo ? "저장 중..." : "Saving...";
+
+        let targetId = editId;
+        if (existing) {
+          await recordBackup("edu_expenses", existing.id, "edit", existing.description, existing);
+          await updateDoc(doc(db, "edu_expenses", existing.id), { ...payload, updatedAt: Date.now() });
+        } else {
+          const docRef = await addDoc(collection(db, "edu_expenses"), {
+            ...payload,
+            status: "submitted",
+            authorUid: state.user?.uid || "",
+            createdAt: Date.now()
+          });
+          targetId = docRef.id;
+        }
 
         window.closeModal();
         state.activeTab = "budget";
@@ -4980,73 +5514,341 @@
         renderSidebar();
         renderHeader();
         renderMain();
-        showToast(isKo ? "✓ 지출결의서 및 영수증이 제출되어 장부에 반영되었습니다!" : "✓ Expense voucher & receipts submitted!");
+        showToast(existing
+          ? (isKo ? "✓ 지출결의서 및 결재 내용이 업데이트되었습니다!" : "✓ Expense Report updated!")
+          : (isKo ? "✓ 교회 공식 지출결의서 및 영수증이 제출되었습니다!" : "✓ Official Expense Report submitted!"));
 
-        if (openPrint) {
-          setTimeout(() => window.printSubmittedVoucher(docRef.id), 250);
+        if (dlXlsx && targetId) {
+          setTimeout(() => window.downloadFilledExpenseXlsx(targetId), 200);
+        }
+        if (openPrint && targetId) {
+          setTimeout(() => window.printSubmittedVoucher(targetId), 300);
         }
       });
     };
 
-    // Print a Filled-In Expense Reimbursement Voucher (with Embedded Receipt Images!)
+    // Exact Visual Replica Print / PDF Generator of `Expense Report_Blank Form 01.xlsx` (Supports both Blank & Filled + Receipts!)
+    window.printOfficialChurchExpenseReport = (exp = null) => {
+      const isBlank = !exp;
+      const F = exp ? resolveOfficialExpenseFields(exp) : {
+        date: "",
+        committeeDept: "교육부",
+        expenseGroup: "",
+        accountCode: "",
+        amountA: 0,
+        hstB: 0,
+        totalAmt: 0,
+        budgetTotalC: 0,
+        ytdD: 0,
+        ytdPct: "",
+        requestedBy: "",
+        payableTo: "",
+        payableNote: "",
+        chairName: "조성수",
+        financeManagerName: "박재용",
+        fullDetails: "",
+        chequeNo: "",
+        approvalNo: "",
+        approvalDesc: "",
+        treasurerName: "",
+        execDirectorName: ""
+      };
+
+      const receipts = exp
+        ? ((Array.isArray(exp.receiptList) && exp.receiptList.length) ? exp.receiptList : (exp.receiptData ? [exp.receiptData] : []))
+        : [];
+
+      const fmtNum = (n) => Number(n || 0).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const win = window.open("", "_blank");
+      if (!win) return showToast("팝업 차단을 해제해 주세요.");
+
+      win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+        <title>${isBlank ? '우리는교회_공식_지출결의서_EXPENSE_REPORT' : `지출결의서_${esc(F.requestedBy)}_${esc(F.date)}`}</title>
+        <style>
+          * { box-sizing: border-box; }
+          body {
+            font-family: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+            padding: 28px 34px;
+            color: #000000;
+            max-width: 780px;
+            margin: 0 auto;
+            background: #ffffff;
+          }
+          .pbar {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 1px dashed #cbd5e1;
+          }
+          .btn {
+            background: #111827;
+            color: #ffffff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 9px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+          }
+          .btn-xl {
+            background: #059669;
+            color: #ffffff;
+          }
+          /* Exact 4-column proportion from Expense Report_Blank Form 01.xlsx: A=28%, B=22%, C=28%, D=22% */
+          table.wac-form {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 13px;
+          }
+          table.wac-form col.col-a { width: 28%; }
+          table.wac-form col.col-b { width: 22%; }
+          table.wac-form col.col-c { width: 28%; }
+          table.wac-form col.col-d { width: 22%; }
+          table.wac-form td {
+            padding: 7px 10px;
+            vertical-align: middle;
+            word-break: break-word;
+          }
+          .b-thin { border: 1px solid #111827; }
+          .sec-hdr {
+            background: #D9D9D9 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            border: 2px solid #111827;
+            text-align: center;
+            font-weight: 800;
+            font-size: 15px;
+            padding: 7px 10px;
+            letter-spacing: 0.03em;
+          }
+          .lbl { font-weight: 700; color: #000; }
+          .val-center { text-align: center; font-weight: 600; }
+          .val-money {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+          }
+          .sig-row td { height: 58px; }
+          .sig-cell {
+            vertical-align: top !important;
+            font-weight: 700;
+            font-size: 12px;
+            position: relative;
+          }
+          .desc-box {
+            height: 112px;
+            vertical-align: top !important;
+            white-space: pre-line;
+            line-height: 1.55;
+            font-size: 12.5px;
+          }
+          .rcp-section {
+            margin-top: 26px;
+            page-break-before: auto;
+          }
+          .rcp-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 10px;
+          }
+          .rcp-box {
+            border: 1px solid #94a3b8;
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+            page-break-inside: avoid;
+          }
+          .rcp-box img {
+            max-width: 100%;
+            max-height: 310px;
+            object-fit: contain;
+          }
+          @media print {
+            .pbar { display: none !important; }
+            body { padding: 8px 12px; }
+          }
+        </style>
+      </head><body>
+        <div class="pbar">
+          <button class="btn" onclick="window.print()">🖨️ 인쇄 / PDF로 저장</button>
+        </div>
+
+        <!-- EXACT REPLICA OF WE ARE CHURCH EXPENSE REPORT_BLANK FORM 01.XLSX -->
+        <table class="wac-form">
+          <colgroup><col class="col-a"><col class="col-b"><col class="col-c"><col class="col-d"></colgroup>
+
+          <!-- Row 1: Church Title & EXPENSE REPORT -->
+          <tr>
+            <td style="padding:4px 2px 14px 2px; font-weight:800; font-size:15px; line-height:1.25;">
+              우리는교회<br><span style="font-family:Arial,sans-serif; font-size:13.5px; letter-spacing:0.02em;">WE ARE CHURCH</span>
+            </td>
+            <td colspan="3" style="padding:4px 2px 14px 2px; text-align:center; font-family:Arial,sans-serif; font-weight:800; font-size:18px; letter-spacing:0.05em;">
+              EXPENSE REPORT
+            </td>
+          </tr>
+
+          <!-- Rows 3–6: Date, Department, Expense Group, Account No. -->
+          <tr>
+            <td colspan="2" class="b-thin lbl">날짜(Date)</td>
+            <td colspan="2" class="b-thin val-center">${esc(F.date)}</td>
+          </tr>
+          <tr>
+            <td colspan="2" class="b-thin lbl">소속위원회명 (Dep't)</td>
+            <td colspan="2" class="b-thin val-center">${esc(F.committeeDept)}</td>
+          </tr>
+          <tr>
+            <td colspan="2" class="b-thin lbl">예산항목(Expense Group)</td>
+            <td colspan="2" class="b-thin val-center">${esc(F.expenseGroup)}</td>
+          </tr>
+          <tr>
+            <td colspan="2" class="b-thin lbl">계정번호(Expense Group No.)</td>
+            <td colspan="2" class="b-thin val-center" style="font-weight:800;">${esc(F.accountCode)}</td>
+          </tr>
+
+          <!-- Spacer Row 7 -->
+          <tr><td colspan="4" style="height:12px; padding:0;"></td></tr>
+
+          <!-- Row 8: 지출 청구 (REQUEST) -->
+          <tr>
+            <td colspan="4" class="sec-hdr">지출 청구 &nbsp;(REQUEST)</td>
+          </tr>
+
+          <!-- Row 9: Amount(A) & HST(B) -->
+          <tr>
+            <td class="b-thin lbl" style="border-top-width:2px;">Amount(A) &nbsp;$</td>
+            <td class="b-thin" style="border-top-width:2px; text-align:right; font-weight:700; font-variant-numeric:tabular-nums;">${isBlank ? '' : fmtNum(F.amountA)}</td>
+            <td class="b-thin lbl" style="border-top-width:2px;">HST(B) &nbsp;$</td>
+            <td class="b-thin" style="border-top-width:2px; text-align:right; font-weight:700; font-variant-numeric:tabular-nums;">${isBlank ? '' : fmtNum(F.hstB)}</td>
+          </tr>
+
+          <!-- Row 10: Total Amount (A+B) -->
+          <tr>
+            <td colspan="2" class="b-thin lbl">Total Amount (A+B)</td>
+            <td colspan="2" class="b-thin">
+              <div class="val-money"><span>$</span><span>${isBlank ? '0.00' : fmtNum(F.totalAmt)}</span></div>
+            </td>
+          </tr>
+
+          <!-- Row 11: Budget Total 예산 $(C) -->
+          <tr>
+            <td colspan="2" class="b-thin lbl">Budget Total 예산 &nbsp;$(C)</td>
+            <td colspan="2" class="b-thin">
+              <div class="val-money"><span>$</span><span>${!isBlank && F.budgetTotalC > 0 ? fmtNum(F.budgetTotalC) : ''}</span></div>
+            </td>
+          </tr>
+
+          <!-- Row 12: YTD 누적총계 $(D) | YTD vs Budget %(D/C) -->
+          <tr>
+            <td colspan="2" class="b-thin lbl">
+              <div class="val-money"><span>YTD 누적총계 &nbsp;$(D)</span><span>${!isBlank && F.ytdD > 0 ? '$' + fmtNum(F.ytdD) : ''}</span></div>
+            </td>
+            <td colspan="2" class="b-thin lbl">
+              <div class="val-money"><span>YTD vs Budget &nbsp;%(D/C)</span><span>${!isBlank && F.ytdPct ? F.ytdPct + '%' : '%'}</span></div>
+            </td>
+          </tr>
+
+          <!-- Row 13: 청구자(Requested By) -->
+          <tr>
+            <td colspan="2" class="b-thin lbl">청구자(Requested By)</td>
+            <td colspan="2" class="b-thin" style="font-weight:700;">${esc(F.requestedBy)}</td>
+          </tr>
+
+          <!-- Rows 14–15: 지불처(Payable to) + secondary e-Transfer/memo line -->
+          <tr>
+            <td colspan="2" style="border-top:1px solid #111827; border-left:1px solid #111827; padding:7px 10px;" class="lbl">지불처(Payable to)</td>
+            <td colspan="2" style="border-top:1px solid #111827; border-right:1px solid #111827; padding:7px 10px; font-weight:700; color:#1d4ed8;">${esc(F.payableTo)}</td>
+          </tr>
+          <tr>
+            <td colspan="4" style="border-bottom:1px solid #111827; border-left:1px solid #111827; border-right:1px solid #111827; padding:3px 10px 7px 10px; text-align:center; font-size:12px; color:#1d4ed8; min-height:24px;">
+              ${esc(F.payableNote)}&nbsp;
+            </td>
+          </tr>
+
+          <!-- Rows 16–17: Requested by (담당위원장 성명) & Approved by (재정담당 성명) -->
+          <tr class="sig-row">
+            <td class="b-thin lbl" style="line-height:1.35;">Requested by<br><span style="font-size:11.5px;">(담당위원장 성명)</span></td>
+            <td class="b-thin val-center" style="font-weight:800; font-size:14px;">${esc(F.chairName)}</td>
+            <td colspan="2" class="b-thin sig-cell">Signature</td>
+          </tr>
+          <tr class="sig-row">
+            <td class="b-thin lbl" style="line-height:1.35;">Approved by<br><span style="font-size:11.5px;">(재정담당 성명)</span></td>
+            <td class="b-thin val-center" style="font-weight:800; font-size:14px;">${esc(F.financeManagerName)}</td>
+            <td colspan="2" class="b-thin sig-cell">
+              Signature
+              ${exp && (exp.status === 'approved' || exp.status === 'reimbursed') ? '<div style="margin-top:8px;text-align:center;color:#059669;font-size:12px;">✓ 온라인 확인됨</div>' : ''}
+            </td>
+          </tr>
+
+          <!-- Rows 18–19: 지출 내역 및 특이 사항 (Expense Type and Description) -->
+          <tr>
+            <td colspan="4" style="border-top:1px solid #111827; border-left:1px solid #111827; border-right:1px solid #111827; padding:7px 10px;" class="lbl">
+              지출 내역 및 특이 사항(Expense Type and Description)
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4" style="border-bottom:1px solid #111827; border-left:1px solid #111827; border-right:1px solid #111827; padding:8px 12px;" class="desc-box">${esc(F.fullDetails)}</td>
+          </tr>
+
+          <!-- Spacer Row 20 -->
+          <tr><td colspan="4" style="height:12px; padding:0;"></td></tr>
+
+          <!-- Row 21: 지출결재 (APPROVAL) -->
+          <tr>
+            <td colspan="4" class="sec-hdr" style="font-size:14px;">지출결재 &nbsp;(APPROVAL)</td>
+          </tr>
+
+          <!-- Row 22: 수표번호(Cheque No.) & 결재번호(Approval No.) -->
+          <tr>
+            <td class="b-thin lbl" style="border-top-width:2px;">수표번호(Cheque No.)</td>
+            <td class="b-thin" style="border-top-width:2px; font-weight:700;">${esc(F.chequeNo)}</td>
+            <td class="b-thin lbl" style="border-top-width:2px;">결재번호(Approval No.)</td>
+            <td class="b-thin val-center" style="border-top-width:2px; font-weight:700;">${esc(F.approvalNo)}</td>
+          </tr>
+
+          <!-- Row 23: 특이 사항(Description) -->
+          <tr>
+            <td colspan="4" class="b-thin lbl">특이 사항(Description)${F.approvalDesc ? ': <span style="font-weight:600;margin-left:8px;">' + esc(F.approvalDesc) + '</span>' : ''}</td>
+          </tr>
+
+          <!-- Rows 24–25: Authorized by (Treasurer) & Authorized by (Executive Director) -->
+          <tr>
+            <td colspan="2" class="b-thin lbl">Authorized by(Treasurer)</td>
+            <td colspan="2" class="b-thin" style="height:34px; font-weight:700;">${esc(F.treasurerName)}</td>
+          </tr>
+          <tr>
+            <td colspan="2" class="b-thin lbl">Authorized by(Executive Director)</td>
+            <td colspan="2" class="b-thin" style="height:34px; font-weight:700;">${esc(F.execDirectorName)}</td>
+          </tr>
+        </table>
+
+        ${receipts.length ? `
+          <div class="rcp-section">
+            <h3 style="font-size:13.5px; margin:0 0 6px 0; padding-bottom:5px; border-bottom:1.5px solid #111827;">
+              첨부 영수증 증빙 (Attached Receipts · ${receipts.length}장)
+            </h3>
+            <div class="rcp-grid">
+              ${receipts.map((src, i) => `
+                <div class="rcp-box">
+                  <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:4px;">영수증 #${i + 1}</div>
+                  <img src="${src}" />
+                </div>`).join("")}
+            </div>
+          </div>
+        ` : ''}
+      </body></html>`);
+      win.document.close();
+    };
+
     window.printSubmittedVoucher = (expenseId) => {
       const exp = state.expenses.find(e => e.id === expenseId);
       if (!exp) return;
-      const deptMap = { children: "아동 1부 (영유아·유치)", junior: "아동 2부 (초등)", youth: "청소년부 (Youth)", ya: "청년부 (Young Adults)" };
-      const lines = (Array.isArray(exp.lineItems) && exp.lineItems.length)
-        ? exp.lineItems
-        : [{ date: exp.date, code: (exp.budgetTitle || "").replace(/[^0-9]/g, ""), budgetTitle: exp.budgetTitle, description: exp.description, amount: exp.amount }];
-      const receipts = (Array.isArray(exp.receiptList) && exp.receiptList.length)
-        ? exp.receiptList
-        : (exp.receiptData ? [exp.receiptData] : []);
-
-      const win = window.open("", "_blank");
-      if (!win) return showToast("팝업 차단을 해제해 주세요.");
-      win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>지출결의서_${esc(exp.paidBy || '')}_${esc(exp.date || '')}</title>
-        <style>
-          body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; padding: 32px; color: #111827; max-width: 800px; margin: 0 auto; }
-          .hdr { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
-          h1 { font-size: 20px; margin: 0 0 4px 0; }
-          .sub { font-size: 12px; color: #6b7280; margin: 0; }
-          h3 { font-size: 13px; margin: 20px 0 8px 0; color: #0f766e; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 13px; }
-          th, td { border: 1px solid #cbd5e1; padding: 9px 11px; text-align: left; }
-          th { background: #f8fafc; font-weight: bold; }
-          .btn { background: #111827; color: #fff; border: 0; padding: 9px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
-          .rcp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 10px; }
-          .rcp-box { border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px; text-align: center; page-break-inside: avoid; }
-          .rcp-box img { max-width: 100%; max-height: 320px; object-fit: contain; }
-          @media print { .pbar { display: none; } body { padding: 10px; } }
-        </style></head><body>
-        <div class="pbar" style="text-align:right;margin-bottom:16px"><button class="btn" onclick="window.print()">🖨️ 인쇄 / PDF로 저장</button></div>
-        <div class="hdr">
-          <div><h1>우리는교회 지출결의서 (Expense Reimbursement Voucher)</h1><p class="sub">34 Kern Rd. Unit 1, North York, ON M3B 1T1 · 교육부 온라인 제출본</p></div>
-          <div style="font-size:11px;font-weight:800;color:#0d9488">WE ARE CHURCH</div>
-        </div>
-        <table>
-          <tr><th style="width:18%">청구 부서</th><td style="width:34%"><b>${esc(deptMap[exp.dept] || exp.dept)}</b></td><th style="width:18%">청구 일자</th><td>${esc(exp.date || "")}</td></tr>
-          <tr><th>청구자 성명</th><td><b>${esc(exp.paidBy || "")}</b></td><th>e-Transfer 이메일</th><td>${esc(exp.etransferEmail || "—")}</td></tr>
-        </table>
-        <h3>지출 세부 내역</h3>
-        <table>
-          <thead><tr><th style="width:16%">일자</th><th style="width:24%">계정항목</th><th>적요 (구매처 및 내역)</th><th style="width:18%;text-align:right">금액 (CAD)</th></tr></thead>
-          <tbody>
-            ${lines.map(it => `<tr><td>${esc(it.date || "")}</td><td>${esc(it.budgetTitle || it.code || "—")}</td><td>${esc(it.description || "")}</td><td style="text-align:right;font-weight:bold">$${Number(it.amount || 0).toFixed(2)}</td></tr>`).join("")}
-            <tr><th colspan="3" style="text-align:right">총 청구 합계 (Total)</th><th style="text-align:right;font-size:15px;color:#0f766e">$${Number(exp.amount || 0).toFixed(2)}</th></tr>
-          </tbody>
-        </table>
-        <table style="margin-top:18px; text-align:center">
-          <tr><th style="width:25%">청구자</th><th style="width:25%">교육부 부서장 (조성수)</th><th style="width:25%">총무부 확인</th><th style="width:25%">재정부 지급</th></tr>
-          <tr style="height:56px"><td style="text-align:center;font-weight:bold;color:#334155">${esc(exp.paidBy || "")}<br><span style="font-size:10px;font-weight:normal;color:#64748b">(온라인 제출)</span></td><td></td><td>${exp.status === 'approved' || exp.status === 'reimbursed' ? '✓ 승인됨' : ''}</td><td>${exp.status === 'reimbursed' ? '✓ 지급완료' : ''}</td></tr>
-        </table>
-        ${receipts.length ? `
-          <h3>첨부된 영수증 증빙 (${receipts.length}장)</h3>
-          <div class="rcp-grid">
-            ${receipts.map((src, i) => `<div class="rcp-box"><div style="font-size:11px;color:#64748b;margin-bottom:4px">영수증 #${i + 1}</div><img src="${src}" /></div>`).join("")}
-          </div>
-        ` : `<p style="font-size:11px;color:#94a3b8;margin-top:14px">* 첨부된 영수증 이미지가 없습니다.</p>`}
-      </body></html>`);
-      win.document.close();
+      window.printOfficialChurchExpenseReport(exp);
     };
 
     // 2) ONLINE FACILITY & EDUCATION HALL BOOKING FORM (+ OPTIONAL PHOTO/RECEIPT ATTACHMENT & CALENDAR SYNC)
