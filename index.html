@@ -1766,8 +1766,8 @@
         <!-- ROW 2: MAIN 3-COLUMN EXECUTIVE GRID (Alerts | Dept Action Items | Progress + Compact Mini Calendar) -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-          <!-- COL 1 (4 cols): Upcoming Schedule & Alerts -->
-          <div class="lg:col-span-4 kb-card p-5 flex flex-col justify-between">
+          <!-- COL 1 (4 cols): Upcoming Schedule & Alerts (2nd on Mobile after Mini Calendar, 1st on Desktop) -->
+          <div class="order-2 lg:order-1 lg:col-span-4 kb-card p-5 flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-3">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full kb-pill text-xs font-extrabold text-slate-800">
@@ -1800,8 +1800,8 @@
             </div>
           </div>
 
-          <!-- COL 2 (4 cols): Department Action Items & Pending Tasks (Like "처리할 일" in KB Dashboard) -->
-          <div class="lg:col-span-4 kb-card p-5 flex flex-col justify-between">
+          <!-- COL 2 (4 cols): Department Action Items & Pending Tasks (3rd on Mobile, 2nd on Desktop) -->
+          <div class="order-3 lg:order-2 lg:col-span-4 kb-card p-5 flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-4">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full kb-pill text-xs font-extrabold text-slate-800">
@@ -1852,8 +1852,8 @@
             </div>
           </div>
 
-          <!-- COL 3 (4 cols): Execution Progress + COMPACT MINI CALENDAR (Right-Sized!) -->
-          <div class="lg:col-span-4 kb-card p-5 flex flex-col justify-between">
+          <!-- COL 3 (4 cols): Execution Progress + COMPACT MINI CALENDAR (1st on Mobile above Upcoming Alerts, 3rd on Desktop!) -->
+          <div class="order-1 lg:order-3 lg:col-span-4 kb-card p-5 flex flex-col justify-between">
             <div>
               <!-- Top Mini Progress Summary (Like "출고 2/23건" in KB Dashboard) -->
               <div class="flex items-center justify-between mb-2">
